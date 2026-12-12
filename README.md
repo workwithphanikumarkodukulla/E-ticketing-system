@@ -1,0 +1,134 @@
+# VibeCoding 2026 · HackathonHub
+
+A full-stack team registration and ticketing platform for the VibeCoding college hackathon at Anil Neerukonda Institute of Technology and Sciences (ANITS), Visakhapatnam.
+
+## Stack
+
+- Client: React, Vite, Tailwind CSS, Framer Motion, Lucide, React Router
+- API: Node.js, Express, node-postgres, Neon Postgres
+- Payments: direct UPI QR with organizer-reviewed transaction references
+- Tickets: random single-use QR tokens, server-generated PDF email attachment
+- Email: Nodemailer over SMTP
+
+## Requirements
+
+- Node.js 20 or newer and npm
+- Neon Postgres project
+- A UPI ID for direct payments
+- SMTP credentials to send email (optional for local UI/API work)
+
+## Local Setup
+
+From the repository root:
+
+```powershell
+Copy-Item server/.env.example server/.env
+Copy-Item client/.env.example client/.env
+npm.cmd --prefix client install
+npm.cmd --prefix server install
+```
+
+The repository is linked to Neon. Pull the linked branch's environment values, then set the app-specific settings in `server/.env`:
+
+```dotenv
+JWT_SECRET=use-a-random-secret-at-least-32-characters-long
+CLIENT_URL=http://localhost:5173
+UPI_ID=your-upi-id@bank
+ADMIN_EMAIL=organizer@anits.edu.in
+ADMIN_PASSWORD=replace-with-a-strong-password
+```
+
+Apply the SQL migration to the linked Neon branch before starting the API:
+
+```powershell
+neon env pull
+npm.cmd --prefix server run migrate
+```
+
+The migration command uses `DATABASE_URL_UNPOOLED` for schema changes. The API uses pooled `DATABASE_URL`.
+
+Terminal 1 — frontend:
+
+```powershell
+Set-Location client
+npm.cmd run dev
+```
+
+Terminal 2 — backend:
+
+```powershell
+Set-Location server
+npm.cmd run dev
+```
+
+The site is at `http://localhost:5173`; the API is at `http://localhost:4000/api`. Opening `http://localhost:4000/` redirects to the configured client origin. The API health check is `http://localhost:4000/api/health`.
+
+In Command Prompt, use `npm` instead of `npm.cmd`. In PowerShell, `npm.cmd` avoids the script execution policy error that can block `npm.ps1`.
+
+On the first API startup, an organizer account is created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` if it does not exist. Organizer sign-in is at `/admin/login`. Change the example credentials before exposing the service publicly.
+
+## UPI Payments
+
+Set `UPI_ID` in `server/.env` to the organizer's valid UPI address. The API generates a QR code containing the payee, exact registration amount, and registration reference. Participants submit the transaction reference after paying; registrations remain pending until an organizer checks the incoming transfer in the bank/UPI account and approves it from the admin Payments tab. Scanning a QR code or submitting a reference does not prove that funds were received, so never approve without checking the account.
+
+## Email
+
+To send registration and ticket messages, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and optionally `MAIL_FROM` in `server/.env`. Without SMTP configuration, registrations and payments still work, but email is skipped. Successful payment emails include the PDF ticket. Published announcements are emailed to paid team leaders.
+
+## Event Configuration
+
+The event API seeds editable defaults for VibeCoding 2026, the ANITS venue, a ₹500 team fee, a December 12, 2026 start date, and a 100-team limit. Organizer event settings are available from the dashboard. Registration closes when the organizer turns it off or the configured team limit is reached.
+
+## Main Routes
+
+- `/` — event information, countdown, tracks, schedule, prizes, FAQs
+- `/register` — 3-step team registration and UPI QR payment
+- `/login` — participant sign-in
+- `/dashboard` — registration status, team roster, digital ticket, PDF download
+- `/admin/login` — organizer sign-in
+- `/admin` — analytics, registration search/filter/export, manual check-in, event settings
+- `/scanner` — camera QR scanner and manual token verification for organizers
+
+## API Overview
+
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+- `GET /api/event`, `GET /api/announcements`
+- `POST /api/registrations`, `GET /api/registrations/mine`
+- `POST /api/payments/upi/:registrationId`, `POST /api/payments/upi/:registrationId/submit`, `GET /api/payments/status/:registrationId`
+- `POST /api/admin/payments/:paymentId/approve`, `POST /api/admin/payments/:paymentId/reject`
+- `POST /api/tickets/verify`, `POST /api/tickets/check-in`
+- `GET /api/admin/analytics`, `/api/admin/registrations`, `/api/admin/payments`, `/api/admin/tickets`, `/api/admin/check-ins`
+- `PUT /api/admin/event`, `POST /api/admin/announcements`, `GET /api/admin/announcements`
+
+All organizer endpoints require a JWT for a user with the `admin` role. Ticket QR content is a cryptographically random bearer token; Neon Postgres stores only its SHA-256 hash for lookup. A unique check-in record prevents reuse. Registration, payment, ticket, and check-in records are related with UUID foreign keys and unique indexes.
+
+## Production Deployment
+
+- Deploy the client and API separately or behind one reverse proxy. Set `CLIENT_URL` to the exact deployed client origin and `VITE_API_URL` to the deployed API base ending in `/api`.
+- Use the Neon pooled `DATABASE_URL` for the API and direct `DATABASE_URL_UNPOOLED` for migrations.
+- Set long, unique secrets for `JWT_SECRET` and SMTP. Keep server secrets out of source control. Configure `UPI_ID` to the receiving account monitored by organizers.
+- Serve both over HTTPS, restrict CORS, rotate initial organizer credentials, and configure backups/monitoring.
+- The client build is produced with `npm run build`; serve `client/dist` from a static host. Start the API with `npm start`.
+
+## Production checks
+
+The API validates required configuration at startup and fails fast if `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL`, or a valid `UPI_ID` is missing. In `NODE_ENV=production`, configure `ADMIN_EMAIL` and `ADMIN_PASSWORD`, use HTTPS origins in `CLIENT_URL`, and provide a long random `JWT_SECRET`.
+
+```powershell
+npm.cmd run build
+npm.cmd run test
+npm.cmd --prefix server start
+```
+
+Container builds are available:
+
+```powershell
+docker build -t vibecoding-api ./server
+docker build --build-arg VITE_API_URL=https://api.example.com/api -t vibecoding-client ./client
+```
+
+Run the API container with `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (for migrations), `JWT_SECRET`, `CLIENT_URL`, `UPI_ID`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and email variables supplied by your deployment platform or secret manager. Apply migrations during deployment with `npm run migrate`. Use `/api/health` for liveness and `/api/ready` for Neon Postgres readiness.
+
+## Notes
+
+All application data (users, registrations, UPI payment references, tickets, check-ins, event settings, and announcements) is stored in Neon Postgres. The current schema migration is `server/migrations/001_initial_schema.sql`. Applying it creates the new schema; it does not import historical MongoDB records. Direct UPI transfers are manually reconciled; there is no automatic payment confirmation.

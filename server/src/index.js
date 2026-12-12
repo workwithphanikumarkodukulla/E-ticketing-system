@@ -1,0 +1,631 @@
+import dotenv from 'dotenv';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import QRCode from 'qrcode';
+import { z } from 'zod';
+import { validateEnvironment } from './config.js';
+import { buildUpiPaymentUri } from './payments.js';
+import { sendAnnouncementEmail, sendRegistrationEmail, sendTicketEmail } from './notifications.js';
+
+dotenv.config({ path: fileURLToPath(new URL('../../.env.local', import.meta.url)) });
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
+
+const { pool } = await import('./db.js');
+const { isProduction, clientOrigins } = validateEnvironment();
+const app = express();
+const port = Number(process.env.PORT || 4000);
+const tokenSecret = process.env.JWT_SECRET;
+
+app.disable('x-powered-by');
+app.set('trust proxy', isProduction ? 1 : 0);
+app.use(helmet({ hsts: isProduction }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || clientOrigins.includes(new URL(origin).origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
+  credentials: true,
+}));
+app.use(express.json({ limit: '100kb' }));
+app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/payments', rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/tickets', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }));
+app.get('/', (req, res) => res.redirect(302, clientOrigins[0]));
+
+const emailSchema = z.string().email().max(254).transform((value) => value.toLowerCase());
+const authSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20).optional(), password: z.string().min(8).max(128) });
+const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) });
+const memberSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20), department: z.string().trim().min(2).max(100), year: z.string().trim().min(1).max(30) });
+const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80), college: z.string().trim().min(2).max(150), leader: z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20) }), members: z.array(memberSchema).max(3).default([]) });
+const eventSchema = z.object({ name: z.string().trim().min(2).max(120), venue: z.string().trim().min(2).max(200), eventDate: z.coerce.date(), fee: z.number().int().min(1).max(100000), maxTeams: z.number().int().min(1).max(10000), registrationOpen: z.boolean(), schedule: z.array(z.object({ time: z.string().max(40), title: z.string().max(120), detail: z.string().max(300) })).max(30).optional() });
+const announcementSchema = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(2000), published: z.boolean().default(false) });
+
+function mapUser(row) {
+  if (!row) return null;
+  return { id: row.id, _id: row.id, name: row.name, email: row.email, phone: row.phone, role: row.role };
+}
+function mapTicket(row) {
+  if (!row) return null;
+  return { _id: row.id, id: row.id, registration: row.registration_id, ticketId: row.ticket_id, qrCode: row.qr_code, eventDate: row.event_date, venue: row.venue, issuedAt: row.issued_at, createdAt: row.created_at, checkedInAt: row.checked_in_at };
+}
+function mapRegistration(row, ticket = null, payment = null) {
+  if (!row) return null;
+  return {
+    _id: row.id, id: row.id, registrationId: row.registration_id, user: row.user_id,
+    teamName: row.team_name, college: row.college, leader: row.leader, members: row.members,
+    paymentStatus: row.payment_status, status: row.status, amount: row.amount,
+    ticket: mapTicket(ticket), checkedInAt: row.checked_in_at, createdAt: row.created_at,
+    updatedAt: row.updated_at, payment,
+  };
+}
+function mapPayment(row, registration = null) {
+  if (!row) return null;
+  return {
+    _id: row.id, id: row.id, registration: registration || row.registration_id, user: row.user_id,
+    provider: row.provider, paymentReference: row.payment_reference, amount: row.amount,
+    currency: row.currency, status: row.status, paidAt: row.paid_at,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+function mapAnnouncement(row) {
+  return { _id: row.id, id: row.id, title: row.title, body: row.body, published: row.published, publishedAt: row.published_at, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at };
+}
+function issueToken(user) {
+  return jwt.sign({ sub: user.id, role: user.role }, tokenSecret, { expiresIn: '7d', issuer: 'vibecoding-api', audience: 'vibecoding-client' });
+}
+function auth(requiredRole) {
+  return async (req, res, next) => {
+    const raw = req.headers.authorization || '';
+    if (!raw.startsWith('Bearer ')) return res.status(401).json({ message: 'Please log in to continue.' });
+    let payload;
+    try {
+      payload = jwt.verify(raw.slice(7), tokenSecret, { issuer: 'vibecoding-api', audience: 'vibecoding-client' });
+    } catch (error) {
+      return res.status(401).json({ message: error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError' ? 'Your session expired. Please log in again.' : 'Authentication failed.' });
+    }
+    try {
+      const { rows } = await pool.query('SELECT id, name, email, phone, role FROM users WHERE id = $1', [payload.sub]);
+      const user = mapUser(rows[0]);
+      if (!user) return res.status(401).json({ message: 'Account no longer exists.' });
+      if (requiredRole && user.role !== requiredRole) return res.status(403).json({ message: 'Organizer access is required.' });
+      req.user = user;
+      next();
+    } catch (error) { next(error); }
+  };
+}
+function validation(schema, source = 'body') {
+  return (req, res, next) => {
+    const parsed = schema.safeParse(req[source]);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message || 'Invalid request.' });
+    req[source] = parsed.data;
+    next();
+  };
+}
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+async function nextSequence(client, name) {
+  const { rows } = await client.query(
+    `INSERT INTO sequence_counters (name, value) VALUES ($1, 1)
+     ON CONFLICT (name) DO UPDATE SET value = sequence_counters.value + 1
+     RETURNING value`,
+    [name],
+  );
+  return Number(rows[0].value);
+}
+async function issueTicket(client, registration) {
+  const existing = await client.query('SELECT * FROM tickets WHERE registration_id = $1', [registration.id]);
+  if (existing.rowCount) return mapTicket(existing.rows[0]);
+  const sequence = await nextSequence(client, 'ticket');
+  const ticketId = `HK26-${String(sequence).padStart(5, '0')}`;
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const qrCode = await QRCode.toDataURL(rawToken, { errorCorrectionLevel: 'M', margin: 1, width: 320 });
+  const eventResult = await client.query('SELECT event_date, venue FROM event_config WHERE key = $1', ['vibecoding-2026']);
+  const event = eventResult.rows[0];
+  const { rows } = await client.query(
+    `INSERT INTO tickets (registration_id, ticket_id, token_hash, qr_code, event_date, venue)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [registration.id, ticketId, tokenHash, qrCode, event?.event_date || null, event?.venue || null],
+  );
+  return mapTicket(rows[0]);
+}
+async function confirmPayment(paymentId) {
+  const client = await pool.connect();
+  let registration;
+  let ticket;
+  try {
+    await client.query('BEGIN');
+    const paymentResult = await client.query('SELECT * FROM payments WHERE id = $1 AND status = $2 FOR UPDATE', [paymentId, 'pending_review']);
+    if (!paymentResult.rowCount) throw Object.assign(new Error('Payment review is no longer active.'), { status: 409 });
+    const payment = paymentResult.rows[0];
+    await client.query(`UPDATE payments SET status = 'approving', updated_at = now() WHERE id = $1`, [paymentId]);
+    const registrationResult = await client.query('SELECT * FROM registrations WHERE id = $1 FOR UPDATE', [payment.registration_id]);
+    if (!registrationResult.rowCount) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+    const registrationRow = registrationResult.rows[0];
+    if (registrationRow.status === 'cancelled') throw Object.assign(new Error('This registration has been cancelled.'), { status: 409 });
+    ticket = await issueTicket(client, registrationRow);
+    const freshRegistration = await client.query(
+      `UPDATE registrations SET payment_status = 'paid', status = 'confirmed', updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [registrationRow.id],
+    );
+    await client.query(
+      `UPDATE payments SET status = 'paid', paid_at = now(), updated_at = now()
+       WHERE id = $1`,
+      [payment.id],
+    );
+    registration = mapRegistration(freshRegistration.rows[0], ticket);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+  try { await sendTicketEmail(registration, ticket); }
+  catch (error) { console.error('Ticket email failed:', error.message); }
+  return { registration, ticket };
+}
+
+app.get('/api/health', (req, res) => res.json({ status: 'ok', database: 'postgres', uptimeSeconds: Math.round(process.uptime()) }));
+app.get('/api/ready', asyncRoute(async (req, res) => {
+  await pool.query('SELECT 1');
+  res.json({ status: 'ready', database: 'postgres' });
+}));
+app.get('/api/event', asyncRoute(async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM event_config WHERE key = $1', ['vibecoding-2026']);
+  if (!rows[0]) return res.status(503).json({ message: 'Event configuration is not initialized.' });
+  res.json({ event: {
+    name: rows[0].name, venue: rows[0].venue, eventDate: rows[0].event_date, fee: rows[0].fee,
+    maxTeams: rows[0].max_teams, registeredTeams: rows[0].registered_teams,
+    registrationOpen: rows[0].registration_open, schedule: rows[0].schedule,
+  } });
+}));
+app.get('/api/announcements', asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT id, title, body, published_at, created_at FROM announcements WHERE published = true ORDER BY published_at DESC LIMIT 100',
+  );
+  res.json({ announcements: rows.map(mapAnnouncement) });
+}));
+
+app.post('/api/auth/register', validation(authSchema), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `INSERT INTO users (name, email, phone, password_hash)
+     VALUES ($1, $2, $3, $4) RETURNING id, name, email, phone, role`,
+    [req.body.name, req.body.email, req.body.phone || null, await bcrypt.hash(req.body.password, 12)],
+  );
+  const user = mapUser(rows[0]);
+  res.status(201).json({ user, token: issueToken(user) });
+}));
+app.post('/api/auth/login', validation(loginSchema), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query('SELECT id, name, email, phone, role, password_hash FROM users WHERE email = $1', [req.body.email]);
+  const row = rows[0];
+  if (!row || !(await bcrypt.compare(req.body.password, row.password_hash))) return res.status(401).json({ message: 'Email or password is incorrect.' });
+  const user = mapUser(row);
+  res.json({ user, token: issueToken(user) });
+}));
+app.get('/api/auth/me', auth(), (req, res) => res.json({ user: req.user }));
+
+app.post('/api/registrations', auth(), validation(registrationSchema), asyncRoute(async (req, res) => {
+  if (req.body.leader.email !== req.user.email) return res.status(400).json({ message: 'Team leader email must match the signed-in account.' });
+  const client = await pool.connect();
+  let registration;
+  try {
+    await client.query('BEGIN');
+    const eventResult = await client.query(
+      `UPDATE event_config SET registered_teams = registered_teams + 1, updated_at = now()
+       WHERE key = $1 AND registration_open = true AND registered_teams < max_teams
+       RETURNING fee`,
+      ['vibecoding-2026'],
+    );
+    if (!eventResult.rowCount) {
+      const event = await client.query('SELECT registration_open FROM event_config WHERE key = $1', ['vibecoding-2026']);
+      await client.query('ROLLBACK');
+      return res.status(403).json({ message: event.rows[0]?.registration_open === false ? 'Registration is currently closed.' : 'All team spots have been filled or registration has closed.' });
+    }
+    const sequence = await nextSequence(client, 'registration');
+    const registrationId = `VC26-${String(sequence).padStart(5, '0')}`;
+    const { rows } = await client.query(
+      `INSERT INTO registrations (registration_id, user_id, team_name, college, leader, members, amount)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7) RETURNING *`,
+      [registrationId, req.user.id, req.body.teamName, req.body.college, JSON.stringify(req.body.leader), JSON.stringify(req.body.members), eventResult.rows[0].fee],
+    );
+    registration = mapRegistration(rows[0]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+  try { await sendRegistrationEmail(registration); }
+  catch (error) { console.error('Registration email failed:', error.message); }
+  res.status(201).json({ registration });
+}));
+app.get('/api/registrations/mine', auth(), asyncRoute(async (req, res) => {
+  const [registrationResult, payments, announcements] = await Promise.all([
+    pool.query(
+      `SELECT r.*, to_jsonb(t) AS ticket
+       FROM registrations r LEFT JOIN tickets t ON t.registration_id = r.id
+       WHERE r.user_id = $1 ORDER BY r.created_at DESC`,
+      [req.user.id],
+    ),
+    pool.query('SELECT * FROM payments WHERE user_id = $1 ORDER BY created_at DESC', [req.user.id]),
+    pool.query('SELECT id, title, body, published_at, created_at FROM announcements WHERE published = true ORDER BY published_at DESC LIMIT 100'),
+  ]);
+  res.json({
+    registrations: registrationResult.rows.map((row) => mapRegistration(row, row.ticket)),
+    payments: payments.rows.map((row) => mapPayment(row)),
+    announcements: announcements.rows.map(mapAnnouncement),
+  });
+}));
+
+app.post('/api/payments/upi/:registrationId', auth(), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM registrations WHERE id = $1 AND user_id = $2', [req.params.registrationId, req.user.id]);
+  const registration = rows[0];
+  if (!registration) return res.status(404).json({ message: 'Registration not found.' });
+  if (registration.payment_status === 'paid') return res.status(409).json({ message: 'This registration is already paid.' });
+  if (registration.status === 'cancelled') return res.status(400).json({ message: 'This registration has been cancelled.' });
+  let paymentResult = await pool.query(
+    `SELECT * FROM payments WHERE registration_id = $1 AND status IN ('created', 'pending_review')
+     ORDER BY created_at DESC LIMIT 1`,
+    [registration.id],
+  );
+  let payment = paymentResult.rows[0];
+  if (!payment) {
+    paymentResult = await pool.query(
+      `INSERT INTO payments (registration_id, user_id, amount, status)
+       VALUES ($1, $2, $3, 'created') RETURNING *`,
+      [registration.id, req.user.id, registration.amount * 100],
+    );
+    payment = paymentResult.rows[0];
+  }
+  const paymentUri = buildUpiPaymentUri({
+    upiId: process.env.UPI_ID,
+    amountPaise: payment.amount,
+    registrationId: registration.registration_id,
+    paymentId: payment.id,
+  });
+  const imageUrl = await QRCode.toDataURL(paymentUri, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
+  res.json({
+    status: payment.status,
+    upiId: process.env.UPI_ID,
+    paymentUri,
+    imageUrl,
+    amount: payment.amount,
+    currency: payment.currency,
+    paymentReference: payment.payment_reference,
+  });
+}));
+app.post('/api/payments/upi/:registrationId/submit', auth(), validation(z.object({
+  paymentReference: z.string().trim().min(8).max(30).regex(/^[A-Za-z0-9-]+$/, 'Enter a valid UPI transaction reference.'),
+})), asyncRoute(async (req, res) => {
+  const registration = await pool.query('SELECT id, payment_status FROM registrations WHERE id = $1 AND user_id = $2', [req.params.registrationId, req.user.id]);
+  if (!registration.rowCount) return res.status(404).json({ message: 'Registration not found.' });
+  if (registration.rows[0].payment_status === 'paid') return res.status(409).json({ message: 'This registration is already paid.' });
+  const { rows } = await pool.query(
+    `UPDATE payments SET payment_reference = $1, status = 'pending_review', updated_at = now()
+     WHERE id = (
+       SELECT id FROM payments WHERE registration_id = $2 AND status = 'created'
+       ORDER BY created_at DESC LIMIT 1
+     ) RETURNING id, status, payment_reference`,
+    [req.body.paymentReference.toUpperCase(), req.params.registrationId],
+  );
+  if (!rows[0]) return res.status(409).json({ message: 'Open the UPI QR before submitting a transaction reference.' });
+  await pool.query(
+    `UPDATE registrations SET payment_status = 'pending', updated_at = now()
+     WHERE id = $1 AND payment_status <> 'paid'`,
+    [req.params.registrationId],
+  );
+  res.status(202).json({ status: rows[0].status, paymentReference: rows[0].payment_reference });
+}));
+app.get('/api/payments/status/:registrationId', auth(), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.payment_status AS registration_payment_status, r.status AS registration_status,
+       p.status AS payment_status, p.payment_reference
+     FROM registrations r LEFT JOIN LATERAL (
+       SELECT status, payment_reference FROM payments WHERE registration_id = r.id ORDER BY created_at DESC LIMIT 1
+     ) p ON true
+     WHERE r.id = $1 AND r.user_id = $2`,
+    [req.params.registrationId, req.user.id],
+  );
+  if (!rows[0]) return res.status(404).json({ message: 'Registration not found.' });
+  res.json({
+    status: rows[0].registration_payment_status,
+    registrationStatus: rows[0].registration_status,
+    paymentStatus: rows[0].payment_status || 'none',
+    paymentReference: rows[0].payment_reference || null,
+  });
+}));
+
+async function findTicket(rawToken) {
+  if (typeof rawToken !== 'string' || rawToken.length < 24 || rawToken.length > 200) return null;
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const { rows } = await pool.query(
+    `SELECT t.*, r.registration_id AS reg_registration_id, r.user_id AS reg_user_id,
+       r.team_name, r.college, r.leader, r.members, r.payment_status, r.status AS registration_status,
+       r.amount, r.checked_in_at AS registration_checked_in_at, r.created_at AS registration_created_at,
+       r.updated_at AS registration_updated_at
+     FROM tickets t JOIN registrations r ON r.id = t.registration_id WHERE t.token_hash = $1`,
+    [tokenHash],
+  );
+  if (!rows[0]) return null;
+  const row = rows[0];
+  return {
+    ticket: mapTicket(row),
+    registration: {
+      _id: row.registration_id, id: row.registration_id, registrationId: row.reg_registration_id,
+      user: row.reg_user_id, teamName: row.team_name, college: row.college, leader: row.leader,
+      members: row.members, paymentStatus: row.payment_status, status: row.registration_status,
+      amount: row.amount, checkedInAt: row.registration_checked_in_at,
+      createdAt: row.registration_created_at, updatedAt: row.registration_updated_at,
+    },
+  };
+}
+app.post('/api/tickets/verify', auth('admin'), asyncRoute(async (req, res) => {
+  const parsed = z.object({ token: z.string().min(24).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ status: 'invalid', message: 'Invalid ticket.' });
+  const found = await findTicket(parsed.data.token);
+  if (!found) return res.status(404).json({ status: 'invalid', message: 'Invalid ticket.' });
+  const { registration, ticket } = found;
+  if (registration.paymentStatus !== 'paid' || registration.status !== 'confirmed') {
+    return res.json({ status: 'unpaid', message: 'Entry Not Allowed', registration: { teamName: registration.teamName, registrationId: registration.registrationId } });
+  }
+  const checkIn = await pool.query('SELECT checked_in_at FROM check_ins WHERE registration_id = $1', [registration.id]);
+  if (ticket.checkedInAt || registration.checkedInAt || checkIn.rowCount) {
+    return res.json({ status: 'checked-in', message: 'Already Checked In', registration: { teamName: registration.teamName, registrationId: registration.registrationId, leader: registration.leader } });
+  }
+  res.json({ status: 'valid', message: 'Verified – Entry Allowed', token: parsed.data.token, registration: { teamName: registration.teamName, registrationId: registration.registrationId, leader: registration.leader } });
+}));
+async function recordCheckIn(registrationId, ticketId, checkedInBy) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `INSERT INTO check_ins (registration_id, ticket_id, checked_in_by)
+       VALUES ($1, $2, $3) RETURNING checked_in_at`,
+      [registrationId, ticketId, checkedInBy],
+    );
+    const checkedInAt = rows[0].checked_in_at;
+    await client.query('UPDATE tickets SET checked_in_at = $1 WHERE id = $2', [checkedInAt, ticketId]);
+    await client.query('UPDATE registrations SET checked_in_at = $1, updated_at = now() WHERE id = $2', [checkedInAt, registrationId]);
+    await client.query('COMMIT');
+    return { checkedInAt };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') return { error: 'already-checked-in' };
+    throw error;
+  } finally { client.release(); }
+}
+async function checkInTicket(token, checkedInBy) {
+  const found = await findTicket(token);
+  if (!found) return { error: 'invalid' };
+  const { ticket, registration } = found;
+  if (registration.paymentStatus !== 'paid' || registration.status !== 'confirmed') return { error: 'unpaid' };
+  return { ...await recordCheckIn(registration.id, ticket.id, checkedInBy), registration };
+}
+app.post('/api/tickets/check-in', auth('admin'), asyncRoute(async (req, res) => {
+  const parsed = z.object({ token: z.string().min(24).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: 'Invalid ticket.' });
+  const result = await checkInTicket(parsed.data.token, req.user.id);
+  if (result.error === 'invalid') return res.status(404).json({ message: 'Invalid ticket.' });
+  if (result.error === 'unpaid') return res.status(403).json({ message: 'Entry Not Allowed. Registration is not paid and confirmed.' });
+  if (result.error === 'already-checked-in') return res.status(409).json({ message: 'Already Checked In.' });
+  res.json({ status: 'checked-in', checkedInAt: result.checkedInAt, registration: { teamName: result.registration.teamName, registrationId: result.registration.registrationId } });
+}));
+
+app.get('/api/admin/analytics', auth('admin'), asyncRoute(async (req, res) => {
+  const [totals, revenue, checkIns] = await Promise.all([
+    pool.query(
+      `SELECT
+         (SELECT count(*)::int FROM registrations WHERE status <> 'cancelled') AS total_registrations,
+         (SELECT count(*)::int FROM payments WHERE status = 'paid') AS successful_payments,
+         (SELECT count(*)::int FROM payments WHERE status IN ('created', 'pending_review', 'approving')) AS pending_payments,
+         (SELECT count(*)::int FROM payments WHERE status = 'rejected') AS failed_payments`,
+    ),
+    pool.query(`SELECT COALESCE(sum(amount), 0)::numeric AS total FROM payments WHERE status = 'paid'`),
+    pool.query(
+      `SELECT COALESCE(sum(jsonb_array_length(r.members) + 1), 0)::int AS total
+       FROM check_ins c JOIN registrations r ON r.id = c.registration_id`,
+    ),
+  ]);
+  const row = totals.rows[0];
+  res.json({
+    totalRegistrations: row.total_registrations,
+    successfulPayments: row.successful_payments,
+    pendingPayments: row.pending_payments,
+    failedPayments: row.failed_payments,
+    revenue: Math.round(Number(revenue.rows[0].total) / 100),
+    checkedIn: checkIns.rows[0].total,
+  });
+}));
+app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) => {
+  const values = [];
+  const conditions = [];
+  if (['pending', 'paid', 'failed', 'refunded'].includes(req.query.status)) {
+    values.push(req.query.status);
+    conditions.push(`r.payment_status = $${values.length}`);
+  }
+  if (req.query.search) {
+    values.push(`%${String(req.query.search).slice(0, 100)}%`);
+    const n = values.length;
+    conditions.push(`(r.team_name ILIKE $${n} OR r.registration_id ILIKE $${n} OR r.leader->>'name' ILIKE $${n} OR r.leader->>'email' ILIKE $${n})`);
+  }
+  values.push(1000);
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const { rows } = await pool.query(
+    `SELECT r.*, (SELECT to_jsonb(t) FROM tickets t WHERE t.registration_id = r.id) AS ticket,
+       (SELECT to_jsonb(p) FROM payments p WHERE p.registration_id = r.id ORDER BY p.created_at DESC LIMIT 1) AS payment
+     FROM registrations r ${where} ORDER BY r.created_at DESC LIMIT $${values.length}`,
+    values,
+  );
+  res.json({ registrations: rows.map((row) => mapRegistration(row, row.ticket, row.payment ? mapPayment(row.payment) : null)) });
+}));
+app.post('/api/admin/payments/:paymentId/approve', auth('admin'), asyncRoute(async (req, res) => {
+  try {
+    const result = await confirmPayment(req.params.paymentId);
+    res.json({ status: 'paid', registrationId: result.registration.registrationId, ticketId: result.ticket.ticketId });
+  } catch (error) {
+    if (error.status !== 409 && error.status !== 404) console.error('Payment approval failed:', error.message);
+    throw error;
+  }
+}));
+app.post('/api/admin/payments/:paymentId/reject', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `UPDATE payments SET status = 'rejected', updated_at = now()
+     WHERE id = $1 AND provider = 'upi_manual' AND status = 'pending_review' RETURNING status`,
+    [req.params.paymentId],
+  );
+  if (!rows[0]) return res.status(409).json({ message: 'Payment is not awaiting review.' });
+  res.json({ status: rows[0].status });
+}));
+app.get('/api/admin/payments', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT p.*, to_jsonb(r) AS registration
+     FROM payments p JOIN registrations r ON r.id = p.registration_id
+     ORDER BY p.created_at DESC LIMIT 1000`,
+  );
+  res.json({
+    payments: rows.map((row) => mapPayment(row, {
+      _id: row.registration.id,
+      registrationId: row.registration.registration_id,
+      teamName: row.registration.team_name,
+      leader: row.registration.leader,
+    })),
+  });
+}));
+app.get('/api/admin/tickets', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT t.*, to_jsonb(r) AS registration FROM tickets t
+     JOIN registrations r ON r.id = t.registration_id
+     ORDER BY t.issued_at DESC LIMIT 1000`,
+  );
+  res.json({ tickets: rows.map((row) => ({
+    ...mapTicket(row),
+    registration: {
+      _id: row.registration.id, registrationId: row.registration.registration_id,
+      teamName: row.registration.team_name, leader: row.registration.leader,
+      paymentStatus: row.registration.payment_status,
+    },
+  })) });
+}));
+app.post('/api/admin/registrations/:id/check-in', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.id, r.registration_id, r.team_name, r.payment_status, r.status, t.id AS ticket_id
+     FROM registrations r LEFT JOIN tickets t ON t.registration_id = r.id WHERE r.id = $1`,
+    [req.params.id],
+  );
+  const registration = rows[0];
+  if (!registration) return res.status(404).json({ message: 'Registration not found.' });
+  if (registration.payment_status !== 'paid' || registration.status !== 'confirmed' || !registration.ticket_id) {
+    return res.status(403).json({ message: 'Only paid, confirmed teams can be checked in.' });
+  }
+  const checkIn = await recordCheckIn(registration.id, registration.ticket_id, req.user.id);
+  if (checkIn.error === 'already-checked-in') return res.status(409).json({ message: 'This team has already been checked in.' });
+  res.json({ status: 'checked-in', checkedInAt: checkIn.checkedInAt });
+}));
+app.get('/api/admin/check-ins', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT c.id, c.checked_in_at, to_jsonb(r) AS registration, to_jsonb(u) AS organizer
+     FROM check_ins c JOIN registrations r ON r.id = c.registration_id
+     JOIN users u ON u.id = c.checked_in_by
+     ORDER BY c.checked_in_at DESC LIMIT 1000`,
+  );
+  res.json({ checkIns: rows.map((row) => ({
+    _id: row.id, checkedInAt: row.checked_in_at,
+    registration: { _id: row.registration.id, registrationId: row.registration.registration_id, teamName: row.registration.team_name, leader: row.registration.leader },
+    checkedInBy: { name: row.organizer.name, email: row.organizer.email },
+  })) });
+}));
+app.put('/api/admin/event', auth('admin'), validation(eventSchema), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `UPDATE event_config SET name = $1, venue = $2, event_date = $3, fee = $4, max_teams = $5,
+       registration_open = $6, schedule = $7::jsonb, updated_at = now()
+     WHERE key = $8 RETURNING *`,
+    [req.body.name, req.body.venue, req.body.eventDate, req.body.fee, req.body.maxTeams,
+      req.body.registrationOpen, JSON.stringify(req.body.schedule || []), 'vibecoding-2026'],
+  );
+  if (!rows[0]) return res.status(503).json({ message: 'Event configuration is not initialized.' });
+  const row = rows[0];
+  res.json({ event: { name: row.name, venue: row.venue, eventDate: row.event_date, fee: row.fee, maxTeams: row.max_teams, registeredTeams: row.registered_teams, registrationOpen: row.registration_open, schedule: row.schedule } });
+}));
+app.post('/api/admin/announcements', auth('admin'), validation(announcementSchema), asyncRoute(async (req, res) => {
+  const publishedAt = req.body.published ? new Date() : null;
+  const { rows } = await pool.query(
+    `INSERT INTO announcements (title, body, published, published_at, created_by)
+     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [req.body.title, req.body.body, req.body.published, publishedAt, req.user.id],
+  );
+  const announcement = mapAnnouncement(rows[0]);
+  let emailed = 0;
+  if (announcement.published) {
+    const recipients = await pool.query(
+      `SELECT DISTINCT leader->>'email' AS email FROM registrations
+       WHERE payment_status = 'paid' AND status = 'confirmed'`,
+    );
+    emailed = await sendAnnouncementEmail(announcement, recipients.rows.map((row) => ({ leader: { email: row.email } }))).catch((error) => {
+      console.error('Announcement email failed:', error.message);
+      return 0;
+    });
+  }
+  res.status(201).json({ announcement, emailed });
+}));
+app.patch('/api/admin/announcements/:id', auth('admin'), validation(announcementSchema), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `UPDATE announcements SET title = $1, body = $2, published = $3,
+       published_at = $4, updated_at = now() WHERE id = $5 RETURNING *`,
+    [req.body.title, req.body.body, req.body.published, req.body.published ? new Date() : null, req.params.id],
+  );
+  if (!rows[0]) return res.status(404).json({ message: 'Announcement not found.' });
+  res.json({ announcement: mapAnnouncement(rows[0]) });
+}));
+app.get('/api/admin/announcements', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 1000');
+  res.json({ announcements: rows.map(mapAnnouncement) });
+}));
+
+app.use((req, res) => res.status(404).json({ message: 'Route not found.' }));
+app.use((error, req, res, next) => {
+  if (error.code === '23505') return res.status(409).json({ message: 'This record or transaction reference already exists.' });
+  if (error.code === '23514' || error.code === '22P02') return res.status(400).json({ message: 'The submitted data is invalid.' });
+  if (error.status) return res.status(error.status).json({ message: error.message });
+  console.error(error);
+  res.status(500).json({ message: 'Server error. Please try again later.' });
+});
+
+async function start() {
+  await pool.query('SELECT 1');
+  await pool.query(
+    `INSERT INTO event_config (key, name, venue, event_date, fee, max_teams)
+     VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (key) DO NOTHING`,
+    ['vibecoding-2026', 'VibeCoding 2026', 'ANITS, Visakhapatnam', new Date('2026-12-12T09:00:00+05:30'), 500, 100],
+  );
+  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+    const email = process.env.ADMIN_EMAIL.toLowerCase();
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, 'admin')
+       ON CONFLICT (email) DO UPDATE SET role = 'admin', updated_at = now()`,
+      ['VibeCoding Organizer', email, await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)],
+    );
+  }
+  const server = app.listen(port, () => console.log(`VibeCoding API listening on http://0.0.0.0:${port} (Neon Postgres)`));
+  const shutdown = (signal) => {
+    console.log(`${signal} received. Shutting down gracefully.`);
+    server.close(async () => {
+      await pool.end();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
+}
+start().catch(async (error) => {
+  console.error('API startup failed:', error);
+  await pool.end();
+  process.exit(1);
+});
