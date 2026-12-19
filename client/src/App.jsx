@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Check, ChevronDown, CircleHelp, Code2, Download, ExternalLink, Github, Instagram, LockKeyhole, LogOut, Mail, Menu, QrCode, ScanLine, ShieldCheck, Sparkles, Ticket, Trophy, Users, X } from 'lucide-react';
 import { api, clearSession, getSession, saveSession } from './api.js';
@@ -8,6 +8,7 @@ import QrScanner from './QrScanner.jsx';
 import AnnouncementsFeed from './AnnouncementsFeed.jsx';
 import ParticipantDashboard from './ParticipantDashboard.jsx';
 import UpiPayment from './UpiPayment.jsx';
+import MaintenancePage from './MaintenancePage.jsx';
 
 const EVENT_DATE = new Date('2026-12-12T09:00:00+05:30');
 const tracks = [
@@ -175,7 +176,9 @@ function AdminLogin({ onLogin }) {
 
 export default function App() {
   const [user, setUser] = useState(getSession);
+  const location = useLocation();
   const logout = () => { clearSession(); setUser(null); window.location.assign('/'); };
   const refreshUser = async () => { try { const response = await api('/auth/me'); setUser(response.user); } catch {} };
-  return <><Header user={user} logout={logout} /><Routes><Route path="/" element={<Home />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<Home />} /></Routes></>;
+  const isMaintenancePage = location.pathname === '/';
+  return <>{!isMaintenancePage && <Header user={user} logout={logout} />}<Routes><Route path="/" element={<MaintenancePage />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<Home />} /></Routes></>;
 }
