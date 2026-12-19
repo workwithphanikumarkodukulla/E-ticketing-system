@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Check, ChevronDown, CircleHelp, Code2, Download, ExternalLink, Github, Instagram, LockKeyhole, LogOut, Mail, Menu, QrCode, ScanLine, ShieldCheck, Sparkles, Ticket, Trophy, Users, X } from 'lucide-react';
@@ -8,9 +8,11 @@ import QrScanner from './QrScanner.jsx';
 import AnnouncementsFeed from './AnnouncementsFeed.jsx';
 import ParticipantDashboard from './ParticipantDashboard.jsx';
 import UpiPayment from './UpiPayment.jsx';
-import MaintenancePage from './MaintenancePage.jsx';
+import HacknovaHome from './HacknovaHome.jsx';
+import LoadingIntro from './LoadingIntro.jsx';
 
-const EVENT_DATE = new Date('2026-12-12T09:00:00+05:30');
+const EVENT_DATE = new Date('2027-01-05T10:00:00+05:30');
+const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
 const tracks = [
   { id: '01', name: 'Human-first AI', detail: 'Make intelligence feel more human.', color: 'lime' },
   { id: '02', name: 'Climate & Campus', detail: 'Build a better everyday, locally.', color: 'blue' },
@@ -18,15 +20,70 @@ const tracks = [
 ];
 
 function Brand({ compact = false }) {
-  return <Link className={`brand ${compact ? 'brand-compact' : ''}`} to="/" aria-label="VibeCoding home"><span className="brand-mark"><Code2 size={18} strokeWidth={2.2} /></span><span>vibe<span className="brand-light">coding</span><sup>26</sup></span></Link>;
+  return <Link className={`brand ${compact ? 'brand-compact' : ''}`} to="/" aria-label="Hacknova 2K27 home"><span className="brand-mark"><Code2 size={18} strokeWidth={2.2} /></span><span>hack<span className="brand-light">nova</span><sup>27</sup></span></Link>;
 }
 
 function Header({ user, logout }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  return <header className="site-header"><div className="header-inner"><Brand /><nav className={`main-nav ${menuOpen ? 'is-open' : ''}`}>
-    <a href="/#about" onClick={() => setMenuOpen(false)}>About</a><a href="/#schedule" onClick={() => setMenuOpen(false)}>Schedule</a><a href="/#prizes" onClick={() => setMenuOpen(false)}>Prizes</a><a href="/#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
-    <div className="mobile-nav-actions">{user ? <Link className="nav-login" to={user.role === 'admin' ? '/admin' : '/dashboard'} onClick={() => setMenuOpen(false)}>Dashboard <ArrowUpRight size={15} /></Link> : <Link className="nav-login" to="/login" onClick={() => setMenuOpen(false)}>Log in</Link>}<Link className="button button-small" to="/register" onClick={() => setMenuOpen(false)}>Get a ticket <ArrowUpRight size={15} /></Link></div>
-  </nav><div className="header-actions">{user ? <><Link className="nav-login desktop-login" to={user.role === 'admin' ? '/admin' : '/dashboard'}>{user.role === 'admin' ? 'Organizer' : 'My dashboard'} <ArrowUpRight size={15} /></Link><button className="icon-button header-logout" title="Log out" onClick={logout}><LogOut size={16} /></button></> : <><Link className="nav-login desktop-login" to="/login">Log in</Link><Link className="button button-small desktop-cta" to="/register">Get a ticket <ArrowUpRight size={15} /></Link></>}<button className="icon-button menu-button" aria-label="Toggle navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button></div></div></header>;
+  return (
+    <header className={`site-header${menuOpen ? " menu-open" : ""}`}>
+      <div className="header-inner">
+        <Brand />
+        <nav
+          id="primary-navigation"
+          className={`main-nav ${menuOpen ? "is-open" : ""}`}
+          aria-label="Primary navigation"
+        >
+          <Link to="/" onClick={() => setMenuOpen(false)}>Home</Link>
+          <a href="/#event-details" onClick={() => setMenuOpen(false)}>Explore</a>
+          <a href="/#schedule" onClick={() => setMenuOpen(false)}>Schedule</a>
+          <a href="/#prizes" onClick={() => setMenuOpen(false)}>Prizes</a>
+          <a href="/#rules" onClick={() => setMenuOpen(false)}>Rules</a>
+          <a href="/#contact" onClick={() => setMenuOpen(false)}>Contact</a>
+          <div className="mobile-nav-actions">
+            {user ? (
+              <Link className="nav-login" to={user.role === "admin" ? "/admin" : "/dashboard"} onClick={() => setMenuOpen(false)}>
+                Dashboard <ArrowUpRight size={15} />
+              </Link>
+            ) : (
+              <Link className="nav-login" to="/login" onClick={() => setMenuOpen(false)}>Log in</Link>
+            )}
+            <Link className="button button-small" to="/register" onClick={() => setMenuOpen(false)}>
+              Register <ArrowUpRight size={15} />
+            </Link>
+          </div>
+        </nav>
+        <div className="header-actions">
+          {user ? (
+            <>
+              <Link className="nav-login desktop-login" to={user.role === "admin" ? "/admin" : "/dashboard"}>
+                {user.role === "admin" ? "Organizer" : "My dashboard"} <ArrowUpRight size={15} />
+              </Link>
+              <button className="icon-button header-logout" title="Log out" onClick={logout}>
+                <LogOut size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="nav-login desktop-login" to="/login">Log in</Link>
+              <Link className="button button-small desktop-cta" to="/register">
+                Register <ArrowUpRight size={15} />
+              </Link>
+            </>
+          )}
+          <button
+            className="icon-button menu-button"
+            aria-label="Toggle navigation"
+            aria-controls="primary-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
 }
 
 function Countdown() {
@@ -37,7 +94,7 @@ function Countdown() {
   return <div className="countdown" aria-label="Countdown to VibeCoding">{values.map(([label, value]) => <div className="countdown-unit" key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{label}</span></div>)}</div>;
 }
 
-function Home() {
+function LegacyHome() {
   const [faq, setFaq] = useState(0);
   const [event, setEvent] = useState(null);
   useEffect(() => { api('/event').then((r) => setEvent(r.event)).catch(() => {}); }, []);
@@ -69,6 +126,7 @@ function Register({ user, refreshUser }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({ teamName: '', leaderName: '', email: '', phone: '', college: 'Anil Neerukonda Institute of Technology and Sciences (ANITS)', password: '', members: [] });
   const [event, setEvent] = useState(null);
+  const [conductAccepted, setConductAccepted] = useState(false);
   const [savedRegistrationId, setSavedRegistrationId] = useState('');
   const [busy, setBusy] = useState(false);
   const [upiRegistrationId, setUpiRegistrationId] = useState('');
@@ -76,12 +134,16 @@ function Register({ user, refreshUser }) {
   const navigate = useNavigate();
   useEffect(() => { api('/event').then((r) => setEvent(r.event)).catch(() => {}); }, []);
   useEffect(() => { if (user) setForm((current) => ({ ...current, leaderName: user.name, email: user.email, phone: user.phone || current.phone })); }, [user]);
+  const teamSize = form.members.length + 1;
+  const teamFee = event?.teamPricing?.[teamSize] ?? TEAM_PRICING[teamSize] ?? 0;
+  const registrationOpen = event?.registrationOpen === true;
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const setMember = (index, field, value) => setForm((current) => ({ ...current, members: current.members.map((member, i) => i === index ? { ...member, [field]: value } : member) }));
-  const addMember = () => form.members.length < 3 && setForm((current) => ({ ...current, members: [...current.members, emptyMember()] }));
+  const addMember = () => form.members.length < 4 && setForm((current) => ({ ...current, members: [...current.members, emptyMember()] }));
   const removeMember = (index) => setForm((current) => ({ ...current, members: current.members.filter((_, i) => i !== index) }));
   const validateStep = () => {
     if (step === 0 && (!form.teamName.trim() || !form.leaderName.trim() || !/^\S+@\S+\.\S+$/.test(form.email) || form.phone.replace(/\D/g, '').length < 10 || !form.college.trim() || (!user && form.password.length < 8))) return 'Complete each field. Password must be at least 8 characters.';
+    if (step === 1 && form.members.length < 1) return 'Hacknova teams must have at least 2 members, including the team leader.';
     if (step === 1 && form.members.some((m) => !m.name.trim() || !/^\S+@\S+\.\S+$/.test(m.email) || m.phone.replace(/\D/g, '').length < 10 || !m.department.trim() || !m.year)) return 'Please complete every field for each teammate.';
     return '';
   };
@@ -89,6 +151,8 @@ function Register({ user, refreshUser }) {
   const openUpiPayment = async () => {
     setBusy(true); setNotice('');
     try {
+      if (!registrationOpen) throw new Error('Registration is currently closed. Please try again later.');
+      if (!conductAccepted) throw new Error('Accept the code of conduct to continue.');
       let token = localStorage.getItem('vibecoding_token');
       if (!token) {
         const account = await api('/auth/register', { method: 'POST', body: JSON.stringify({ name: form.leaderName, email: form.email, phone: form.phone, password: form.password }) });
@@ -96,7 +160,7 @@ function Register({ user, refreshUser }) {
       }
       let registrationId = savedRegistrationId;
       if (!registrationId) {
-        const created = await api('/registrations', { method: 'POST', body: JSON.stringify({ teamName: form.teamName, college: form.college, leader: { name: form.leaderName, email: form.email, phone: form.phone }, members: form.members }) });
+        const created = await api('/registrations', { method: 'POST', body: JSON.stringify({ teamName: form.teamName, college: form.college, leader: { name: form.leaderName, email: form.email, phone: form.phone }, members: form.members, conductAccepted: true }) });
         registrationId = created.registration._id;
         setSavedRegistrationId(registrationId);
         await refreshUser?.();
@@ -108,22 +172,22 @@ function Register({ user, refreshUser }) {
       setBusy(false);
     }
   };
-  return <main className="form-page"><div className="form-shell"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to event</Link><div className="form-heading"><div className="section-index">YOUR NEXT 24 HOURS START HERE</div><h1>Bring your<br /><span>whole brain.</span></h1><p>One team registration. One ticket for each maker. ₹{event?.fee ?? 500} per team.</p></div><div className="stepper">{['Team', 'People', 'Review'].map((label, i) => <div className={`stepper-item ${step === i ? 'active' : ''} ${step > i ? 'done' : ''}`} key={label}><span>{step > i ? <Check size={14} /> : `0${i + 1}`}</span><b>{label}</b></div>)}</div>
+  return <main className="form-page"><div className="form-shell"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to Hacknova</Link><div className="form-heading"><div className="section-index">HACKNOVA 2K27 · REGISTRATION</div><h1>Build your<br /><span>team.</span></h1><p>Teams of 2–5 members. Registration and UPI payments are open.</p></div>{event?.registrationOpen === false && <div className="notice">Registration is currently closed. Please check back later.</div>}<div className="stepper">{['Team', 'People', 'Review'].map((label, i) => <div className={`stepper-item ${step === i ? 'active' : ''} ${step > i ? 'done' : ''}`} key={label}><span>{step > i ? <Check size={14} /> : `0${i + 1}`}</span><b>{label}</b></div>)}</div>
     {notice && <div className="notice notice-error" role="alert">{notice}</div>}
     <section className="form-panel">
       {step === 0 && <><div className="panel-heading"><div><span className="step-kicker">STEP 01 / 03</span><h2>First, the team.</h2></div><Users size={20} /></div><div className="input-grid"><label className="field field-wide">Team name<input value={form.teamName} onChange={(e) => setField('teamName', e.target.value)} placeholder="The name you'll be known by" autoComplete="organization-title" /></label><label className="field">Team leader name<input value={form.leaderName} onChange={(e) => setField('leaderName', e.target.value)} placeholder="Full name" autoComplete="name" /></label><label className="field">College / university<input value={form.college} onChange={(e) => setField('college', e.target.value)} autoComplete="organization" /></label><label className="field">Team leader email<input type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} placeholder="you@college.edu" autoComplete="email" /></label><label className="field">Mobile number<input type="tel" value={form.phone} onChange={(e) => setField('phone', e.target.value)} placeholder="+91 98765 43210" autoComplete="tel" /></label>{!user && <label className="field field-wide">Create a password <span className="field-hint">(at least 8 characters, for your participant dashboard)</span><input type="password" value={form.password} onChange={(e) => setField('password', e.target.value)} placeholder="Create a secure password" autoComplete="new-password" /></label>}</div></>}
-      {step === 1 && <><div className="panel-heading"><div><span className="step-kicker">STEP 02 / 03</span><h2>Meet the makers.</h2></div><Users size={20} /></div><p className="form-helper">{form.members.length === 0 ? 'No teammates added? No problem — you can register as a solo participant.' : 'Add or remove teammates as needed.'} Your team can have 1–4 people total, including the leader.</p>{form.members.map((member, i) => <div className="member-block" key={i}><div className="member-label"><span>TEAMMATE 0{i + 2}</span><button className="remove-button" type="button" onClick={() => removeMember(i)}>Remove <X size={13} /></button></div><div className="input-grid"><label className="field">Full name<input value={member.name} onChange={(e) => setMember(i, 'name', e.target.value)} placeholder="Full name" /></label><label className="field">Email address<input type="email" value={member.email} onChange={(e) => setMember(i, 'email', e.target.value)} placeholder="name@email.com" /></label><label className="field">Mobile number<input type="tel" value={member.phone} onChange={(e) => setMember(i, 'phone', e.target.value)} placeholder="+91 98765 43210" /></label><label className="field">Department<input value={member.department} onChange={(e) => setMember(i, 'department', e.target.value)} placeholder="e.g. Computer Science" /></label><label className="field">Year of study<select value={member.year} onChange={(e) => setMember(i, 'year', e.target.value)}><option value="">Select year</option>{['1st year', '2nd year', '3rd year', '4th year', 'Graduate'].map((year) => <option key={year}>{year}</option>)}</select></label></div></div>)}{form.members.length < 3 && <button className="add-member" type="button" onClick={addMember}><span>+</span> Add another teammate</button>}</>}
-      {step === 2 && <><div className="panel-heading"><div><span className="step-kicker">STEP 03 / 03</span><h2>One last look.</h2></div><BadgeCheck size={20} /></div><div className="review-block"><div className="review-header"><strong>Team details</strong><button className="edit-link" onClick={() => setStep(0)}>Edit <ArrowUpRight size={13} /></button></div><div className="review-row"><span>Team name</span><b>{form.teamName}</b></div><div className="review-row"><span>Team leader</span><b>{form.leaderName}</b></div><div className="review-row"><span>Email & mobile</span><b>{form.email} · {form.phone}</b></div><div className="review-row"><span>College</span><b>{form.college}</b></div><div className="review-header review-header-members"><strong>Team members · {form.members.length + 1} people</strong><button className="edit-link" onClick={() => setStep(1)}>Edit <ArrowUpRight size={13} /></button></div><div className="member-chips"><span className="member-chip leader-chip">{form.leaderName || 'Team leader'} <small>LEAD</small></span>{form.members.map((m, i) => <span className="member-chip" key={i}>{m.name || `Teammate ${i + 1}`}</span>)}</div></div><div className="payment-summary"><div><span>Team registration</span><small>One-time payment · 1–4 people</small></div><strong>₹{event?.fee ?? 500}</strong></div><div className="secure-note"><LockKeyhole size={15} /> Pay by UPI QR and submit your transaction reference. An organizer will verify the transfer before confirming your registration.</div></>}
-      <div className="form-actions">{step > 0 ? <button className="button button-quiet" type="button" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button> : <span className="form-footnote"><ShieldCheck size={14} /> Secure registration</span>}{step < 2 ? <button className="button button-lime" type="button" onClick={proceed}>Continue <ArrowRight size={16} /></button> : <button className="button button-lime" type="button" onClick={openUpiPayment} disabled={busy}>{busy ? <span className="spinner" /> : <QrCode size={16} />}{busy ? 'Preparing UPI QR…' : `Pay ₹${event?.fee ?? 500} with UPI`}</button>}</div>
+      {step === 1 && <><div className="panel-heading"><div><span className="step-kicker">STEP 02 / 03</span><h2>Meet the makers.</h2></div><Users size={20} /></div><p className="form-helper">{form.members.length === 0 ? 'Add at least one teammate to make a team of 2–5.' : 'All team members must be registered and present at check-in.'} Your team can have up to 5 people, including the leader.</p>{form.members.map((member, i) => <div className="member-block" key={i}><div className="member-label"><span>TEAMMATE 0{i + 2}</span><button className="remove-button" type="button" onClick={() => removeMember(i)}>Remove <X size={13} /></button></div><div className="input-grid"><label className="field">Full name<input value={member.name} onChange={(e) => setMember(i, 'name', e.target.value)} placeholder="Full name" /></label><label className="field">Email address<input type="email" value={member.email} onChange={(e) => setMember(i, 'email', e.target.value)} placeholder="name@email.com" /></label><label className="field">Mobile number<input type="tel" value={member.phone} onChange={(e) => setMember(i, 'phone', e.target.value)} placeholder="+91 98765 43210" /></label><label className="field">Department<input value={member.department} onChange={(e) => setMember(i, 'department', e.target.value)} placeholder="e.g. Computer Science" /></label><label className="field">Year of study<select value={member.year} onChange={(e) => setMember(i, 'year', e.target.value)}><option value="">Select year</option>{['1st year', '2nd year', '3rd year', '4th year', 'Graduate'].map((year) => <option key={year}>{year}</option>)}</select></label></div></div>)}{form.members.length < 4 && <button className="add-member" type="button" onClick={addMember}><span>+</span> Add another teammate</button>}</>}
+      {step === 2 && <><div className="panel-heading"><div><span className="step-kicker">STEP 03 / 03</span><h2>One last look.</h2></div><BadgeCheck size={20} /></div><div className="review-block"><div className="review-header"><strong>Team details</strong><button className="edit-link" type="button" onClick={() => setStep(0)}>Edit <ArrowUpRight size={13} /></button></div><div className="review-row"><span>Team name</span><b>{form.teamName}</b></div><div className="review-row"><span>Team leader</span><b>{form.leaderName}</b></div><div className="review-row"><span>Email & mobile</span><b>{form.email} · {form.phone}</b></div><div className="review-row"><span>College</span><b>{form.college}</b></div><div className="review-header review-header-members"><strong>Team members · {teamSize} people</strong><button className="edit-link" type="button" onClick={() => setStep(1)}>Edit <ArrowUpRight size={13} /></button></div><div className="member-chips"><span className="member-chip leader-chip">{form.leaderName || 'Team leader'} <small>LEAD</small></span>{form.members.map((m, i) => <span className="member-chip" key={i}>{m.name || `Teammate ${i + 1}`}</span>)}</div></div><div className="payment-summary"><div><span>Team registration · {teamSize} members</span><small>One-time team payment</small></div><strong>₹{teamFee.toLocaleString('en-IN')}</strong></div><div className="secure-note"><LockKeyhole size={15} /> Pay by UPI QR and submit your transaction reference. An organizer will verify the transfer before confirming your registration.</div><label className="hacknova-conduct-acceptance"><input type="checkbox" checked={conductAccepted} onChange={(e) => setConductAccepted(e.target.checked)} /><span>I confirm that our team has read and agrees to the Hacknova rules and code of conduct. We understand that violations may lead to a warning and disqualification.</span></label></>}
+      <div className="form-actions">{step > 0 ? <button className="button button-quiet" type="button" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button> : <span className="form-footnote"><ShieldCheck size={14} /> Secure registration</span>}{step < 2 ? <button className="button button-lime" type="button" onClick={proceed}>Continue <ArrowRight size={16} /></button> : <button className="button button-lime" type="button" onClick={openUpiPayment} disabled={busy || !registrationOpen || !conductAccepted}>{busy ? <span className="spinner" /> : <QrCode size={16} />}{!registrationOpen ? 'Registration closed' : busy ? 'Preparing UPI QR…' : `Pay ₹${teamFee.toLocaleString('en-IN')} with UPI`}</button>}</div>
     </section><div className="form-alternate">Already registered? <Link to="/login">Log in to your dashboard <ArrowRight size={14} /></Link></div>
-    {upiRegistrationId && <UpiPayment registrationId={upiRegistrationId} registrationName={form.teamName} amount={event?.fee ?? 500} onPaid={() => { setUpiRegistrationId(''); refreshUser?.(); navigate('/dashboard', { state: { paid: true } }); }} onClose={() => setUpiRegistrationId('')} />}
+    {upiRegistrationId && <UpiPayment registrationId={upiRegistrationId} registrationName={form.teamName} amount={teamFee} onPaid={() => { setUpiRegistrationId(''); refreshUser?.(); navigate('/dashboard', { state: { paid: true } }); }} onClose={() => setUpiRegistrationId('')} />}
     </div></main>;
 }
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [notice, setNotice] = useState(''); const [busy, setBusy] = useState(false); const navigate = useNavigate();
   const submit = async (e) => { e.preventDefault(); setBusy(true); setNotice(''); try { const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); saveSession(result.token, result.user); onLogin(result.user); navigate(result.user.role === 'admin' ? '/admin' : '/dashboard'); } catch (error) { setNotice(error.message); } finally { setBusy(false); } };
-  return <main className="form-page login-page"><div className="login-aside"><Brand /><div><span className="section-index">ANITS · VISAKHAPATNAM</span><h1>Your next<br />big thing<br /><span>is waiting.</span></h1><p>Pick up where your team left off.</p></div><span className="aside-coordinate">17.7966° N · 83.3576° E</span></div><div className="login-main"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to VibeCoding</Link><div className="login-form-wrap"><div className="section-index">PARTICIPANT PORTAL</div><h2>Welcome back.</h2><p>Log in to see your registration and ticket.</p>{notice && <div className="notice notice-error">{notice}</div>}<form onSubmit={submit}><label className="field">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@college.edu" /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="Your password" /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Log in'} <ArrowRight size={16} /></button></form><div className="login-register">New to VibeCoding? <Link to="/register">Register a team <ArrowUpRight size={14} /></Link></div></div><span className="login-copyright">VIBECODING 2026 · ANITS</span></div></main>;
+  return <main className="form-page login-page"><div className="login-aside"><Brand /><div><span className="section-index">ANITS · VISAKHAPATNAM</span><h1>Your next<br />big thing<br /><span>is waiting.</span></h1><p>Pick up where your team left off.</p></div><span className="aside-coordinate">17.7966° N · 83.3576° E</span></div><div className="login-main"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to Hacknova</Link><div className="login-form-wrap"><div className="section-index">PARTICIPANT PORTAL</div><h2>Welcome back.</h2><p>Log in to see your registration and ticket.</p>{notice && <div className="notice notice-error">{notice}</div>}<form onSubmit={submit}><label className="field">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@college.edu" /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="Your password" /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Log in'} <ArrowRight size={16} /></button></form><div className="login-register">New to Hacknova? <Link to="/register">Register a team <ArrowUpRight size={14} /></Link></div></div><span className="login-copyright">HACKNOVA 2K27 · ANITS</span></div></main>;
 }
 
 function Dashboard({ user }) {
@@ -131,9 +195,9 @@ function Dashboard({ user }) {
   useEffect(() => { Promise.all([api('/registrations/mine'), api('/event')]).then(([r, e]) => { setData(r); setEvent(e.event); }).catch((e) => setError(e.message)).finally(() => setLoading(false)); }, []);
   const downloadTicket = async (registration) => {
     const { jsPDF } = await import('jspdf'); const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [170, 100] });
-    pdf.setFillColor(11, 12, 24); pdf.rect(0, 0, 170, 100, 'F'); pdf.setTextColor(197, 247, 107); pdf.setFontSize(11); pdf.text('VIBECODING 2026  /  ANITS', 12, 15); pdf.setTextColor(255, 255, 255); pdf.setFontSize(27); pdf.text(registration.teamName, 12, 38); pdf.setFontSize(10); pdf.setTextColor(182, 183, 197); pdf.text(`TEAM LEAD  ${registration.leader.name}`, 12, 52); pdf.text(`COLLEGE  ${registration.college}`, 12, 61); pdf.text(`TICKET ID  ${registration.ticket?.ticketId || 'PENDING'}`, 12, 73); const eventDate = registration.ticket?.eventDate || event?.eventDate || '2026-12-12T09:00:00+05:30'; const dateLabel = new Date(eventDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); pdf.text(`${dateLabel} · ${registration.ticket?.venue || event?.venue || 'ANITS, Visakhapatnam'}`, 12, 88); if (registration.ticket?.qrCode) pdf.addImage(registration.ticket.qrCode, 'PNG', 122, 24, 34, 34); pdf.save(`${registration.ticket?.ticketId || 'vibecoding-ticket'}.pdf`);
+    pdf.setFillColor(11, 12, 24); pdf.rect(0, 0, 170, 100, 'F'); pdf.setTextColor(197, 247, 107); pdf.setFontSize(11); pdf.text('HACKNOVA 2K27  /  ANITS', 12, 15); pdf.setTextColor(255, 255, 255); pdf.setFontSize(27); pdf.text(registration.teamName, 12, 38); pdf.setFontSize(10); pdf.setTextColor(182, 183, 197); pdf.text(`TEAM LEAD  ${registration.leader.name}`, 12, 52); pdf.text(`COLLEGE  ${registration.college}`, 12, 61); pdf.text(`TICKET ID  ${registration.ticket?.ticketId || 'PENDING'}`, 12, 73); const eventDate = registration.ticket?.eventDate || event?.eventDate || '2027-01-05T10:00:00+05:30'; const dateLabel = new Date(eventDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); pdf.text(`${dateLabel} · ${registration.ticket?.venue || event?.venue || 'CSE Department, ANITS'}`, 12, 88); if (registration.ticket?.qrCode) pdf.addImage(registration.ticket.qrCode, 'PNG', 122, 24, 34, 34); pdf.save(`${registration.ticket?.ticketId || 'hacknova-ticket'}.pdf`);
   };
-  return <main className="dashboard-page"><div className="dashboard-top"><div><div className="section-index">PARTICIPANT PORTAL / 2026</div><h1>Hey, {user?.name?.split(' ')[0] || 'maker'}<span>.</span></h1><p>Your team’s VibeCoding home base.</p></div><div className="dashboard-mark"><Brand compact /></div></div>{error && <div className="notice notice-error">{error}</div>}{loading ? <div className="loading-state"><span className="spinner" /> Loading your dashboard…</div> : !data?.registrations?.length ? <div className="empty-state"><div className="empty-icon"><Ticket /></div><span className="section-index">NO TEAM YET</span><h2>Your seat is still open.</h2><p>Register your team to get started. It takes about five minutes.</p><Link className="button button-lime" to="/register">Register a team <ArrowRight size={16} /></Link></div> : <div className="dashboard-content">{data.registrations.map((registration) => <section className="team-dashboard" key={registration._id}><div className="team-topline"><div><span className="section-index">YOUR TEAM / {registration.registrationId}</span><h2>{registration.teamName}</h2><p>{registration.college}</p></div><span className={`status-pill status-${registration.paymentStatus}`}>{registration.paymentStatus === 'paid' ? <Check size={13} /> : <span className="status-dot" />}{registration.paymentStatus}</span></div><div className="dashboard-facts"><div><small>REGISTRATION ID</small><strong>{registration.registrationId}</strong></div><div><small>TEAM SIZE</small><strong>{registration.members.length + 1} makers</strong></div><div><small>PAYMENT</small><strong>{registration.paymentStatus === 'paid' ? '₹500 · Paid' : '₹500 · Pending'}</strong></div><div><small>STATUS</small><strong>{registration.status}</strong></div></div>{registration.paymentStatus === 'paid' && registration.ticket ? <div className="ticket-layout"><div className="ticket-card"><div className="ticket-header"><Brand compact /><span>OFFICIAL ENTRY PASS</span></div><div className="ticket-main"><div><span className="section-index">TEAM PASS · {registration.ticket.ticketId}</span><h3>{registration.teamName}</h3><p>Team lead · {registration.leader.name}</p><p>{registration.college}</p></div><img src={registration.ticket.qrCode} alt={`QR code for ${registration.teamName} ticket`} /></div><div className="ticket-footer"><span>12—13 DEC 2026 <i>·</i> ANITS, VISAKHAPATNAM</span><span><BadgeCheck size={15} /> PAYMENT VERIFIED</span></div></div><button className="button button-outline" onClick={() => downloadTicket(registration)}><Download size={16} /> Download PDF</button></div> : <div className="pending-payment"><div><LockKeyhole size={18} /><div><strong>Ticket unlocks after payment</strong><p>Payment is still {registration.paymentStatus}. Finish checkout to confirm your team and receive tickets.</p></div></div><RetryPayment registration={registration} onPaid={() => window.location.reload()} /></div>}<div className="team-roster"><div className="roster-title"><strong>Team roster</strong><span>{registration.members.length + 1} PEOPLE</span></div>{[{ ...registration.leader, role: 'TEAM LEAD' }, ...registration.members].map((person, i) => <div className="roster-row" key={`${person.email}-${i}`}><span className="roster-avatar">{person.name?.slice(0, 1)}</span><div><strong>{person.name}</strong><small>{person.email}</small></div><span className="roster-role">{person.role || person.year || 'TEAMMATE'}</span></div>)}</div></section>)}<aside className="dashboard-event"><div><span className="section-index">SAVE THE DATE</span><h3>We’ll see you<br />at ANITS.</h3><p>{new Date(event?.eventDate || EVENT_DATE).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}<br />{event?.venue || 'ANITS, Visakhapatnam'}</p></div><CalendarDays /></aside></div>}</main>;
+  return <main className="dashboard-page"><div className="dashboard-top"><div><div className="section-index">PARTICIPANT PORTAL / 2027</div><h1>Hey, {user?.name?.split(' ')[0] || 'maker'}<span>.</span></h1><p>Your Hacknova team home base.</p></div><div className="dashboard-mark"><Brand compact /></div></div>{error && <div className="notice notice-error">{error}</div>}{loading ? <div className="loading-state"><span className="spinner" /> Loading your dashboard…</div> : !data?.registrations?.length ? <div className="empty-state"><div className="empty-icon"><Ticket /></div><span className="section-index">NO TEAM YET</span><h2>Your seat is still open.</h2><p>Register your team to get started. It takes about five minutes.</p><Link className="button button-lime" to="/register">Register a team <ArrowRight size={16} /></Link></div> : <div className="dashboard-content">{data.registrations.map((registration) => <section className="team-dashboard" key={registration._id}><div className="team-topline"><div><span className="section-index">YOUR TEAM / {registration.registrationId}</span><h2>{registration.teamName}</h2><p>{registration.college}</p></div><span className={`status-pill status-${registration.paymentStatus}`}>{registration.paymentStatus === 'paid' ? <Check size={13} /> : <span className="status-dot" />}{registration.paymentStatus}</span></div><div className="dashboard-facts"><div><small>REGISTRATION ID</small><strong>{registration.registrationId}</strong></div><div><small>TEAM SIZE</small><strong>{registration.members.length + 1} makers</strong></div><div><small>PAYMENT</small><strong>{money(registration.amount)} · {registration.paymentStatus}</strong></div><div><small>STATUS</small><strong>{registration.status}</strong></div></div>{registration.paymentStatus === 'paid' && registration.ticket ? <div className="ticket-layout"><div className="ticket-card"><div className="ticket-header"><Brand compact /><span>OFFICIAL ENTRY PASS</span></div><div className="ticket-main"><div><span className="section-index">TEAM PASS · {registration.ticket.ticketId}</span><h3>{registration.teamName}</h3><p>Team lead · {registration.leader.name}</p><p>{registration.college}</p></div><img src={registration.ticket.qrCode} alt={`QR code for ${registration.teamName} ticket`} /></div><div className="ticket-footer"><span>5–6 JAN 2027 <i>·</i> CSE DEPARTMENT, ANITS</span><span><BadgeCheck size={15} /> PAYMENT VERIFIED</span></div></div><button className="button button-outline" onClick={() => downloadTicket(registration)}><Download size={16} /> Download PDF</button></div> : <div className="pending-payment"><div><LockKeyhole size={18} /><div><strong>Ticket unlocks after payment</strong><p>Payment is still {registration.paymentStatus}. Finish checkout to confirm your team and receive tickets.</p></div></div><RetryPayment registration={registration} onPaid={() => window.location.reload()} /></div>}<div className="team-roster"><div className="roster-title"><strong>Team roster</strong><span>{registration.members.length + 1} PEOPLE</span></div>{[{ ...registration.leader, role: 'TEAM LEAD' }, ...registration.members].map((person, i) => <div className="roster-row" key={`${person.email}-${i}`}><span className="roster-avatar">{person.name?.slice(0, 1)}</span><div><strong>{person.name}</strong><small>{person.email}</small></div><span className="roster-role">{person.role || person.year || 'TEAMMATE'}</span></div>)}</div></section>)}<aside className="dashboard-event"><div><span className="section-index">SAVE THE DATE</span><h3>We’ll see you<br />at ANITS.</h3><p>{new Date(event?.eventDate || EVENT_DATE).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}<br />{event?.venue || 'CSE Department, ANITS'}</p></div><CalendarDays /></aside></div>}</main>;
 }
 
 function RetryPayment({ registration, onPaid }) {
@@ -171,14 +235,21 @@ function Footer() {
 function AdminLogin({ onLogin }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const navigate = useNavigate();
   const submit = async (e) => { e.preventDefault(); setBusy(true); setError(''); try { const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); if (result.user.role !== 'admin') throw new Error('This account does not have organizer access.'); saveSession(result.token, result.user); onLogin(result.user); navigate('/admin'); } catch (e) { setError(e.message); } finally { setBusy(false); } };
-  return <main className="form-page admin-login-page"><div className="login-form-wrap"><Brand /><div className="section-index">ORGANIZER ACCESS</div><h2>Backstage pass.</h2><p>Authorized VibeCoding organizers only.</p>{error && <div className="notice notice-error">{error}</div>}<form onSubmit={submit}><label className="field">Admin email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Open dashboard'} <ArrowRight size={16} /></button></form><Link className="back-link" to="/">← Back to event</Link></div></main>;
+  return <main className="form-page admin-login-page"><div className="login-form-wrap"><Brand /><div className="section-index">ORGANIZER ACCESS</div><h2>Backstage pass.</h2><p>Authorized Hacknova organisers only.</p>{error && <div className="notice notice-error">{error}</div>}<form onSubmit={submit}><label className="field">Admin email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Open dashboard'} <ArrowRight size={16} /></button></form><Link className="back-link" to="/">← Back to event</Link></div></main>;
 }
 
 export default function App() {
   const [user, setUser] = useState(getSession);
+  const [introComplete, setIntroComplete] = useState(false);
   const location = useLocation();
   const logout = () => { clearSession(); setUser(null); window.location.assign('/'); };
   const refreshUser = async () => { try { const response = await api('/auth/me'); setUser(response.user); } catch {} };
-  const isMaintenancePage = location.pathname === '/';
-  return <>{!isMaintenancePage && <Header user={user} logout={logout} />}<Routes><Route path="/" element={<MaintenancePage />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<Home />} /></Routes></>;
+  const finishIntro = useCallback(() => setIntroComplete(true), []);
+  useEffect(() => {
+    if (location.pathname !== '/' || !location.hash || !introComplete) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+  }, [location.pathname, location.hash, introComplete]);
+  const isIntroPlaying = location.pathname === '/' && !introComplete;
+  if (isIntroPlaying) return <LoadingIntro onComplete={finishIntro} />;
+  return <div className="app-layout"><Header user={user} logout={logout} /><Routes><Route path="/" element={<HacknovaHome />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></div>;
 }

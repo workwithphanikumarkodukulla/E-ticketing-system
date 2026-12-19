@@ -1,0 +1,241 @@
+/* =========================================================
+   Hacknova 2K27 — Christmas edition
+   Import AFTER hacknova.css. Nothing in hacknova.css is edited.
+   ========================================================= */
+
+/* ---------- Theme tokens ---------- */
+.hacknova-page {
+  --hn-bg: #07130f;
+  --hn-panel: #0e211a;
+  --hn-edge: #2a4a3f;
+  --hn-muted: #b3c4bb;
+  --hn-lime: #ffd166;          /* accent is now festive gold */
+  --hn-cyan: #a6e5ff;          /* icy blue */
+  --xmas-red: #e63946;
+  --xmas-green: #2fa36b;
+  --xmas-top: 0px;             /* push the lights down if you have a fixed navbar */
+  --xmas-hat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 46C14 22 30 8 52 12C46 22 48 34 58 46Z' fill='%23d62839'/%3E%3Crect x='4' y='42' width='58' height='13' rx='6.5' fill='%23fff'/%3E%3Ccircle cx='53' cy='11' r='7' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* ---------- Decorations (all non-interactive) ---------- */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.xmas-lights {
+  position: fixed;
+  top: var(--xmas-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  pointer-events: none;
+}
+.xmas-lights li {
+  position: relative;
+  flex: 0 0 40px;
+  --c: #ff4d5a;
+}
+.xmas-lights li::before {            /* the sagging wire */
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 22px;
+  border-bottom: 2px solid #2f6b4f;
+  border-radius: 0 0 50% 50%;
+}
+.xmas-lights li::after {             /* the bulb */
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 10px;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+  background: var(--c);
+  box-shadow: 0 0 10px 3px var(--c);
+  animation: xmas-twinkle 2.4s ease-in-out infinite;
+}
+.xmas-lights li:nth-child(4n+2) { --c: #ffd166; }
+.xmas-lights li:nth-child(4n+3) { --c: #4ade80; }
+.xmas-lights li:nth-child(4n+4) { --c: #5cc8ff; }
+.xmas-lights li:nth-child(3n)::after { animation-delay: .6s; }
+.xmas-lights li:nth-child(5n)::after { animation-delay: 1.3s; }
+.xmas-lights li:nth-child(7n)::after { animation-delay: 1.9s; }
+
+.xmas-ground {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 44;
+  height: 34px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 34' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q27 0 55 12T110 12V34H0Z' fill='%23f2f8ff'/%3E%3C/svg%3E") repeat-x left top / 110px 34px;
+  filter: drop-shadow(0 -2px 6px rgba(160, 210, 255, .35));
+}
+
+.xmas-santa {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 0;
+  z-index: 45;
+  width: clamp(170px, 26vw, 320px);
+  pointer-events: none;
+  animation: xmas-ride 24s linear infinite;
+}
+.xmas-santa svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: xmas-bob 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35));
+}
+
+@keyframes xmas-ride { from { transform: translateX(-110%); } to { transform: translateX(100vw); } }
+@keyframes xmas-bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
+@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---------- Page colours ---------- */
+.hacknova-hero {
+  background:
+    radial-gradient(ellipse at 78% 30%, rgba(230, 57, 70, .22), transparent 40%),
+    radial-gradient(ellipse at 18% 85%, rgba(47, 163, 107, .25), transparent 45%),
+    #08150f;
+}
+.hacknova-hero-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .03) 1px, transparent 1px);
+}
+.hacknova-hero-bottom { border-top-color: rgba(255, 255, 255, .16); }
+
+/* Hero art becomes a hanging bauble */
+.hacknova-orbit-one { border-color: rgba(166, 229, 255, .2); }
+.hacknova-orbit-two { border-color: rgba(255, 209, 102, .22); }
+.hacknova-art-core {
+  border-color: rgba(255, 209, 102, .5);
+  background: radial-gradient(circle at 35% 30%, rgba(230, 57, 70, .55), rgba(60, 12, 24, .95) 72%);
+  box-shadow: 0 0 90px rgba(230, 57, 70, .28), inset 0 0 30px rgba(255, 255, 255, .08);
+}
+.hacknova-art-core::before {         /* gold cap */
+  content: "";
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 28px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(#ffe29a, #d9a43a);
+}
+.hacknova-art-core::after {          /* hanging string */
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  width: 2px;
+  height: 90px;
+  background: rgba(255, 209, 102, .55);
+}
+.hacknova-label-bottom { background: var(--xmas-red); color: #fff; }
+
+/* Buttons */
+.hacknova-page .button-lime {
+  background: var(--xmas-red);
+  color: #fff;
+  border-color: var(--xmas-red);
+  box-shadow: 0 6px 24px rgba(230, 57, 70, .4);
+}
+.hacknova-page .button-lime:hover { background: #ff4d5a; border-color: #ff4d5a; }
+.hacknova-register-closed { border-color: rgba(255, 209, 102, .45); }
+
+/* Cards and sections */
+.hacknova-highlights article {
+  background: linear-gradient(145deg, #12281f, #0b1913);
+}
+.hacknova-highlights article > span { border-color: rgba(255, 209, 102, .4); }
+.hacknova-highlights article:nth-child(even) > span { color: #ff6b76; border-color: rgba(255, 107, 118, .45); }
+.hacknova-schedule { background: #0a1913; }
+.hacknova-timeline { border-top-color: rgba(255, 255, 255, .2); }
+.hacknova-timeline article:nth-child(odd)::before { background: var(--xmas-red); box-shadow: 0 0 14px rgba(230, 57, 70, .8); }
+.hacknova-timeline article:nth-child(even)::before { background: var(--xmas-green); box-shadow: 0 0 14px rgba(47, 163, 107, .8); }
+.hacknova-venue { border-color: var(--hn-edge); }
+.hacknova-prizes {
+  background: radial-gradient(ellipse at 15% 50%, rgba(255, 209, 102, .14), transparent 42%), #112a20;
+  border-color: #3b6a58;
+}
+.hacknova-prize-icon { border-color: rgba(255, 209, 102, .5); }
+.hacknova-conduct-acceptance { background: #10231b; border-color: #2f5547; }
+
+/* ---------- Santa hats on headings ---------- */
+.hacknova-hero h1 span { position: relative; }
+.hacknova-hero h1 span::before,
+.hacknova-section-heading h2::before,
+.hacknova-schedule-heading h2::before,
+.hacknova-rules-heading h2::before,
+.hacknova-logistics-intro h2::before,
+.hacknova-contact h2::before,
+.hacknova-prizes h2::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  background: var(--xmas-hat) center / contain no-repeat;
+  pointer-events: none;
+}
+.hacknova-hero h1 span::before {
+  top: -.3em;
+  left: -.14em;
+  width: .52em;
+  height: .52em;
+  transform: rotate(-14deg);
+}
+.hacknova-section-heading h2,
+.hacknova-schedule-heading h2,
+.hacknova-rules-heading h2,
+.hacknova-logistics-intro h2,
+.hacknova-contact h2,
+.hacknova-prizes h2 {
+  position: relative;
+  margin-top: .42em;
+}
+.hacknova-section-heading h2::before,
+.hacknova-schedule-heading h2::before,
+.hacknova-rules-heading h2::before,
+.hacknova-logistics-intro h2::before,
+.hacknova-contact h2::before,
+.hacknova-prizes h2::before {
+  top: -.4em;
+  left: -.1em;
+  width: .5em;
+  height: .5em;
+  transform: rotate(-12deg);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 620px) {
+  .xmas-lights { height: 40px; }
+  .xmas-lights li { flex-basis: 34px; }
+  .xmas-ground { height: 26px; background-size: 84px 26px; }
+  .xmas-santa { bottom: env(safe-area-inset-bottom, 0px); width: clamp(140px, 42vw, 200px); animation-duration: 16s; }
+  .hacknova-art-core::after { height: 60px; }
+  .hacknova-hero h1 span::before { top: -.26em; left: -.1em; }
+}
+
+/* ---------- Reduced motion: still festive, but calm ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-lights li::after,
+  .xmas-santa svg { animation: none; }
+  .xmas-santa { animation: none; left: auto; right: 4%; }
+}

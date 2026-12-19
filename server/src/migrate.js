@@ -1,6 +1,6 @@
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { normalizeDatabaseUrl } from './database-url.js';
 
@@ -20,12 +20,19 @@ try {
       applied_at timestamptz NOT NULL DEFAULT now()
     )
   `);
-  const migration = '001_initial_schema.sql';
-  const existing = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [migration]);
-  if (existing.rowCount) {
-    console.log(`Migration already applied: ${migration}`);
-  } else {
-    const sql = await readFile(new URL(`../migrations/${migration}`, import.meta.url), 'utf8');
+  const migrationDirectory = new URL('../migrations/', import.meta.url);
+  const migrations = (await readdir(migrationDirectory))
+    .filter((name) => /^\d+_.+\.sql$/.test(name))
+    .sort();
+
+  for (const migration of migrations) {
+    const existing = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [migration]);
+    if (existing.rowCount) {
+      console.log(`Migration already applied: ${migration}`);
+      continue;
+    }
+
+    const sql = await readFile(new URL(migration, migrationDirectory), 'utf8');
     await client.query('BEGIN');
     try {
       await client.query(sql);

@@ -15,12 +15,12 @@ function getMailer() {
 }
 
 export async function makeTicketPdf(registration, ticket, qrCode = ticket.qrCode) {
-  const doc = new PDFDocument({ size: [612, 360], margin: 0, info: { Title: `VibeCoding ticket ${ticket.ticketId}` } });
+  const doc = new PDFDocument({ size: [612, 360], margin: 0, info: { Title: `Hacknova 2K27 ticket ${ticket.ticketId}` } });
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
   const complete = new Promise((resolve, reject) => { doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
   doc.rect(0, 0, 612, 360).fill('#0b0c18');
-  doc.fillColor('#c8f76c').font('Helvetica-Bold').fontSize(13).text('VIBECODING 2026  /  ANITS', 42, 42);
+  doc.fillColor('#c8f76c').font('Helvetica-Bold').fontSize(13).text('HACKNOVA 2K27  /  ANITS', 42, 42);
   doc.fillColor('#ffffff').fontSize(30).text(registration.teamName, 42, 103, { width: 380 });
   doc.fillColor('#aaaab5').font('Helvetica').fontSize(11).text(`TEAM LEAD  ${registration.leader.name}`, 42, 166);
   doc.text(`COLLEGE  ${registration.college}`, 42, 190, { width: 380 });
@@ -28,8 +28,8 @@ export async function makeTicketPdf(registration, ticket, qrCode = ticket.qrCode
   const registeredAt = new Date(ticket.issuedAt || ticket.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   doc.fillColor('#aaaab5').font('Helvetica').fontSize(8).text(`REGISTERED  ${registeredAt}`, 42, 265);
   doc.fillColor('#c8f76c').text('PAYMENT VERIFIED', 42, 279);
-  const eventDate = new Date(ticket.eventDate || '2026-12-12T09:00:00+05:30').toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-  doc.fillColor('#aaaab5').font('Helvetica').fontSize(10).text(`${eventDate}  ·  ${ticket.venue || 'ANITS, Visakhapatnam'}`, 42, 297, { width: 390 });
+  const eventDate = new Date(ticket.eventDate || '2027-01-05T10:00:00+05:30').toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+  doc.fillColor('#aaaab5').font('Helvetica').fontSize(10).text(`${eventDate}  ·  ${ticket.venue || 'CSE Department, ANITS'}`, 42, 297, { width: 390 });
   const qrBuffer = qrCode.startsWith('data:image/png;base64,')
     ? Buffer.from(qrCode.slice('data:image/png;base64,'.length), 'base64')
     : await QRCode.toBuffer(qrCode, { type: 'png', width: 250, margin: 1 });
@@ -46,8 +46,8 @@ export async function sendTicketEmail(registration, ticket) {
   await transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to: registration.leader.email,
-    subject: `Your VibeCoding 2026 ticket · ${ticket.ticketId}`,
-    text: `Hi ${registration.leader.name},\n\nYour payment is confirmed. Your team ${registration.teamName} is registered for VibeCoding 2026 at ANITS. Your ticket is attached. Please show the QR code at check-in.\n\nSee you there!\nVibeCoding Organizing Team`,
+    subject: `Your Hacknova 2K27 ticket · ${ticket.ticketId}`,
+    text: `Hi ${registration.leader.name},\n\nYour payment is confirmed. Your team ${registration.teamName} is registered for Hacknova 2K27 at ANITS. Your ticket is attached. Please show the QR code and bring a valid college ID at check-in.\n\nSee you there!\nHacknova Organizing Team`,
     attachments: [{ filename: `${ticket.ticketId}.pdf`, content: pdf, contentType: 'application/pdf' }],
   });
   return true;
@@ -59,8 +59,8 @@ export async function sendRegistrationEmail(registration) {
   await transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to: registration.leader.email,
-    subject: `VibeCoding registration started · ${registration.registrationId}`,
-    text: `Hi ${registration.leader.name},\n\nWe saved ${registration.teamName} for VibeCoding 2026. Registration is pending until the ₹${registration.amount} team fee is successfully paid. Sign in to your participant dashboard to finish checkout.\n\nVibeCoding Organizing Team`,
+    subject: `Hacknova 2K27 registration started · ${registration.registrationId}`,
+    text: `Hi ${registration.leader.name},\n\nWe saved ${registration.teamName} for Hacknova 2K27. Registration is pending until the ₹${registration.amount} team fee is successfully paid. Sign in to your participant dashboard to finish checkout.\n\nHacknova Organizing Team`,
   });
   return true;
 }
@@ -72,8 +72,8 @@ export async function sendAnnouncementEmail(announcement, registrations) {
   const results = await Promise.allSettled(recipients.map((to) => transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to,
-    subject: `VibeCoding update: ${announcement.title}`,
-    text: `${announcement.title}\n\n${announcement.body}\n\nVibeCoding Organizing Team · ANITS`,
+    subject: `Hacknova 2K27 update: ${announcement.title}`,
+    text: `${announcement.title}\n\n${announcement.body}\n\nHacknova Organizing Team · ANITS`,
   })));
   return results.filter((result) => result.status === 'fulfilled').length;
 }

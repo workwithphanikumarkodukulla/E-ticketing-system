@@ -11,6 +11,7 @@ import QRCode from 'qrcode';
 import { z } from 'zod';
 import { validateEnvironment } from './config.js';
 import { buildUpiPaymentUri } from './payments.js';
+import { getTeamPrice, TEAM_PRICING } from './pricing.js';
 import { sendAnnouncementEmail, sendRegistrationEmail, sendTicketEmail } from './notifications.js';
 
 dotenv.config({ path: fileURLToPath(new URL('../../.env.local', import.meta.url)) });
@@ -21,6 +22,14 @@ const { isProduction, clientOrigins } = validateEnvironment();
 const app = express();
 const port = Number(process.env.PORT || 4000);
 const tokenSecret = process.env.JWT_SECRET;
+const eventStart = new Date('2027-01-05T10:00:00+05:30');
+const eventSchedule = [
+  { time: '8:30 AM · 5 Jan', title: 'Team reporting', detail: 'Check in with your college ID and registration pass.' },
+  { time: '10:00 AM · 5 Jan', title: '24-hour hackathon begins', detail: 'Build from 10:00 AM on 5 January to 10:00 AM on 6 January.' },
+  { time: '5:00 PM · 5 Jan', title: 'Round 1 · Idea and prototype', detail: 'Problem analysis, ideation, implementation, working prototype, and PPT presentation.' },
+  { time: '9:00 AM · 6 Jan', title: 'Submission deadline', detail: 'Shortlisted teams submit the complete implementation, source code, and project files before the portal deadline.' },
+  { time: '10:00 AM · 6 Jan', title: 'Round 2 · Final demonstration', detail: 'Present the final implementation and demonstrate the working solution.' },
+];
 
 app.disable('x-powered-by');
 app.set('trust proxy', isProduction ? 1 : 0);
@@ -42,7 +51,7 @@ const emailSchema = z.string().email().max(254).transform((value) => value.toLow
 const authSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20).optional(), password: z.string().min(8).max(128) });
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) });
 const memberSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20), department: z.string().trim().min(2).max(100), year: z.string().trim().min(1).max(30) });
-const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80), college: z.string().trim().min(2).max(150), leader: z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20) }), members: z.array(memberSchema).max(3).default([]) });
+const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80), college: z.string().trim().min(2).max(150), leader: z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20) }), members: z.array(memberSchema).min(1, 'Teams must have at least 2 members.').max(4).default([]), conductAccepted: z.literal(true, { errorMap: () => ({ message: 'Accept the code of conduct to continue.' }) }) });
 const eventSchema = z.object({ name: z.string().trim().min(2).max(120), venue: z.string().trim().min(2).max(200), eventDate: z.coerce.date(), fee: z.number().int().min(1).max(100000), maxTeams: z.number().int().min(1).max(10000), registrationOpen: z.boolean(), schedule: z.array(z.object({ time: z.string().max(40), title: z.string().max(120), detail: z.string().max(300) })).max(30).optional() });
 const announcementSchema = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(2000), published: z.boolean().default(false) });
 
@@ -123,7 +132,7 @@ async function issueTicket(client, registration) {
   const existing = await client.query('SELECT * FROM tickets WHERE registration_id = $1', [registration.id]);
   if (existing.rowCount) return mapTicket(existing.rows[0]);
   const sequence = await nextSequence(client, 'ticket');
-  const ticketId = `HK26-${String(sequence).padStart(5, '0')}`;
+  const ticketId = `HN27-${String(sequence).padStart(5, '0')}`;
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const qrCode = await QRCode.toDataURL(rawToken, { errorCorrectionLevel: 'M', margin: 1, width: 320 });
@@ -183,7 +192,8 @@ app.get('/api/event', asyncRoute(async (req, res) => {
   res.json({ event: {
     name: rows[0].name, venue: rows[0].venue, eventDate: rows[0].event_date, fee: rows[0].fee,
     maxTeams: rows[0].max_teams, registeredTeams: rows[0].registered_teams,
-    registrationOpen: rows[0].registration_open, schedule: rows[0].schedule,
+    registrationOpen: rows[0].registration_open, schedule: rows[0].schedule, teamPricing: TEAM_PRICING,
+    teamPricing: TEAM_PRICING,
   } });
 }));
 app.get('/api/announcements', asyncRoute(async (req, res) => {
@@ -229,11 +239,12 @@ app.post('/api/registrations', auth(), validation(registrationSchema), asyncRout
       return res.status(403).json({ message: event.rows[0]?.registration_open === false ? 'Registration is currently closed.' : 'All team spots have been filled or registration has closed.' });
     }
     const sequence = await nextSequence(client, 'registration');
-    const registrationId = `VC26-${String(sequence).padStart(5, '0')}`;
+    const registrationId = `HN27-${String(sequence).padStart(5, '0')}`;
     const { rows } = await client.query(
-      `INSERT INTO registrations (registration_id, user_id, team_name, college, leader, members, amount)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7) RETURNING *`,
-      [registrationId, req.user.id, req.body.teamName, req.body.college, JSON.stringify(req.body.leader), JSON.stringify(req.body.members), eventResult.rows[0].fee],
+      `INSERT INTO registrations
+         (registration_id, user_id, team_name, college, leader, members, amount, conduct_accepted_at)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, now()) RETURNING *`,
+      [registrationId, req.user.id, req.body.teamName, req.body.college, JSON.stringify(req.body.leader), JSON.stringify(req.body.members), getTeamPrice(req.body.members.length + 1)],
     );
     registration = mapRegistration(rows[0]);
     await client.query('COMMIT');
@@ -550,7 +561,7 @@ app.put('/api/admin/event', auth('admin'), validation(eventSchema), asyncRoute(a
   );
   if (!rows[0]) return res.status(503).json({ message: 'Event configuration is not initialized.' });
   const row = rows[0];
-  res.json({ event: { name: row.name, venue: row.venue, eventDate: row.event_date, fee: row.fee, maxTeams: row.max_teams, registeredTeams: row.registered_teams, registrationOpen: row.registration_open, schedule: row.schedule } });
+  res.json({ event: { name: row.name, venue: row.venue, eventDate: row.event_date, fee: row.fee, maxTeams: row.max_teams, registeredTeams: row.registered_teams, registrationOpen: row.registration_open, schedule: row.schedule, teamPricing: TEAM_PRICING } });
 }));
 app.post('/api/admin/announcements', auth('admin'), validation(announcementSchema), asyncRoute(async (req, res) => {
   const publishedAt = req.body.published ? new Date() : null;
@@ -599,9 +610,9 @@ app.use((error, req, res, next) => {
 async function start() {
   await pool.query('SELECT 1');
   await pool.query(
-    `INSERT INTO event_config (key, name, venue, event_date, fee, max_teams)
-     VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (key) DO NOTHING`,
-    ['vibecoding-2026', 'VibeCoding 2026', 'ANITS, Visakhapatnam', new Date('2026-12-12T09:00:00+05:30'), 500, 100],
+    `INSERT INTO event_config (key, name, venue, event_date, fee, max_teams, schedule)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) ON CONFLICT (key) DO NOTHING`,
+    ['vibecoding-2026', 'Hacknova 2K27', 'CSE Department, ANITS, Visakhapatnam', eventStart, 350, 100, JSON.stringify(eventSchedule)],
   );
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     const email = process.env.ADMIN_EMAIL.toLowerCase();
@@ -609,10 +620,10 @@ async function start() {
       `INSERT INTO users (name, email, password_hash, role)
        VALUES ($1, $2, $3, 'admin')
        ON CONFLICT (email) DO UPDATE SET role = 'admin', updated_at = now()`,
-      ['VibeCoding Organizer', email, await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)],
+      ['Hacknova Organizer', email, await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)],
     );
   }
-  const server = app.listen(port, () => console.log(`VibeCoding API listening on http://0.0.0.0:${port} (Neon Postgres)`));
+  const server = app.listen(port, () => console.log(`Hacknova API listening on http://0.0.0.0:${port} (Neon Postgres)`));
   const shutdown = (signal) => {
     console.log(`${signal} received. Shutting down gracefully.`);
     server.close(async () => {

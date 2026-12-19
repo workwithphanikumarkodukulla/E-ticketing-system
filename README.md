@@ -1,6 +1,6 @@
-# VibeCoding 2026 · HackathonHub
+# Hacknova 2K27 · ANITS Hackathon
 
-A full-stack team registration and ticketing platform for the VibeCoding college hackathon at Anil Neerukonda Institute of Technology and Sciences (ANITS), Visakhapatnam.
+A full-stack team registration and ticketing platform for Hacknova 2K27, the national-level 24-hour hackathon at Anil Neerukonda Institute of Technology and Sciences (ANITS), Visakhapatnam, on 5–6 January 2027.
 
 ## Stack
 
@@ -27,6 +27,8 @@ Copy-Item client/.env.example client/.env
 npm.cmd --prefix client install
 npm.cmd --prefix server install
 ```
+
+For local frontend development against a hosted API, set `VITE_API_URL=/api` and `VITE_API_PROXY_TARGET` to the API origin in `client/.env`; Vite will proxy requests through the dev server.
 
 The repository is linked to Neon. Pull the linked branch's environment values, then set the app-specific settings in `server/.env`:
 
@@ -77,11 +79,13 @@ To send registration and ticket messages, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_US
 
 ## Event Configuration
 
-The event API seeds editable defaults for VibeCoding 2026, the ANITS venue, a ₹500 team fee, a December 12, 2026 start date, and a 100-team limit. Organizer event settings are available from the dashboard. Registration closes when the organizer turns it off or the configured team limit is reached.
+The event API seeds Hacknova 2K27, the CSE Department at ANITS, a January 5, 2027 start, and a 100-team limit. Registration opens on December 20, 2026. Registration fees are fixed per team size: 2 members ₹700, 3 members ₹999, 4 members ₹1,300, and 5 members ₹1,500. Organizer event settings are available from the dashboard; registration closes when the organizer turns it off or the configured team limit is reached.
+
+Run `npm run migrate` from the `server` directory before deploying the updated API. Migration `002_hacknova_2027.sql` updates the event configuration and registration schema, including the code-of-conduct acceptance timestamp.
 
 ## Main Routes
 
-- `/` — event information, countdown, tracks, schedule, prizes, FAQs
+- `/` — intro video followed by Hacknova event information, schedule, prizes, rules, and registration fees
 - `/register` — 3-step team registration and UPI QR payment
 - `/login` — participant sign-in
 - `/dashboard` — registration status, team roster, digital ticket, PDF download
@@ -131,4 +135,4 @@ Run the API container with `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (for migratio
 
 ## Notes
 
-All application data (users, registrations, UPI payment references, tickets, check-ins, event settings, and announcements) is stored in Neon Postgres. The current schema migration is `server/migrations/001_initial_schema.sql`. Applying it creates the new schema; it does not import historical MongoDB records. Direct UPI transfers are manually reconciled; there is no automatic payment confirmation.
+All application data (users, registrations, UPI payment references, tickets, check-ins, event settings, and announcements) is stored in Neon Postgres. The schema migrations are in `server/migrations/`. Applying them creates or updates the schema; they do not import historical MongoDB records. Direct UPI transfers are manually reconciled; there is no automatic payment confirmation. Do not start the updated API against a database until the migrations have been applied.
