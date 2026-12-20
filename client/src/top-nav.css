@@ -28,12 +28,17 @@
 }
 
 .site-header .brand-mark {
+  display: none;
   width: 34px;
   height: 34px;
   border-color: rgba(255, 255, 255, .45);
   border-radius: 50%;
   background: rgba(230, 57, 70, .12);
   color: #ff6b76;
+}
+
+.site-header .brand > span:last-child {
+  text-transform: uppercase;
 }
 
 .site-header .brand sup {

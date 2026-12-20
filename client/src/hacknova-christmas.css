@@ -122,6 +122,7 @@
 .hacknova-hero-bottom { border-top-color: rgba(255, 255, 255, .16); }
 
 /* Hero art becomes a hanging bauble */
+.hacknova-hero-art { transform: translateY(36px); }
 .hacknova-orbit-one { border-color: rgba(166, 229, 255, .2); }
 .hacknova-orbit-two { border-color: rgba(255, 209, 102, .22); }
 .hacknova-art-core {

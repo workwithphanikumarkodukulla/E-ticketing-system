@@ -1,0 +1,257 @@
+.xmas-app {
+  --bg: #07130f;
+  --panel: #0e211a;
+  --line: #2a4a3f;
+  --muted: #b3c4bb;
+  --lime: #ffd166;
+  --blue: #a6e5ff;
+  --coral: #ff6b76;
+  min-height: 100vh;
+  color: #f5f6fb;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(230, 57, 70, .12), transparent 34%),
+    radial-gradient(ellipse at 16% 86%, rgba(47, 163, 107, .16), transparent 42%),
+    #07130f;
+}
+
+.xmas-app .site-header {
+  border-color: rgba(255, 209, 102, .26);
+  background: rgba(7, 25, 17, .9);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .35), inset 0 1px rgba(255, 255, 255, .08);
+}
+
+.xmas-app .site-header .brand-mark {
+  border-color: rgba(255, 209, 102, .45);
+  background: rgba(230, 57, 70, .2);
+  color: #ff6b76;
+}
+
+.xmas-app .site-header .brand sup,
+.xmas-app .site-header .nav-login:hover,
+.xmas-app .site-header .nav-login:focus-visible {
+  color: #ffd166;
+}
+
+.xmas-app .site-header .main-nav {
+  background-color: rgba(7, 25, 17, .97);
+}
+
+.xmas-app .site-header .main-nav > a:hover,
+.xmas-app .site-header .main-nav > a:focus-visible,
+.xmas-app .site-header .nav-login:hover,
+.xmas-app .site-header .nav-login:focus-visible,
+.xmas-app .site-header .header-logout:hover {
+  border-color: rgba(255, 209, 102, .55);
+  background: #a91f30;
+  color: #fff;
+}
+
+.xmas-app .site-header .desktop-cta,
+.xmas-app .site-header .mobile-nav-actions .button,
+.xmas-app .button-lime {
+  border-color: #e63946;
+  background: #e63946;
+  color: #fff;
+  box-shadow: 0 6px 24px rgba(230, 57, 70, .3);
+}
+
+.xmas-app .site-header .desktop-cta:hover,
+.xmas-app .site-header .mobile-nav-actions .button:hover,
+.xmas-app .button-lime:hover {
+  border-color: #ff4d5a;
+  background: #ff4d5a;
+}
+
+.xmas-app .button-outline {
+  border-color: rgba(255, 209, 102, .35);
+}
+
+.xmas-app .button-outline:hover {
+  border-color: #ffd166;
+  color: #ffd166;
+}
+
+.xmas-app .form-page,
+.xmas-app .dashboard-page,
+.xmas-app .scanner-page {
+  background: transparent;
+}
+
+.xmas-app .form-heading .section-index,
+.xmas-app .form-heading h1 span,
+.xmas-app .login-form-wrap > .section-index,
+.xmas-app .dashboard-top h1 span,
+.xmas-app .dashboard-facts small,
+.xmas-app .step-kicker,
+.xmas-app .scanner-content h1 span {
+  color: #ffd166;
+}
+
+.xmas-app .form-panel,
+.xmas-app .team-dashboard,
+.xmas-app .empty-state,
+.xmas-app .scanner-frame {
+  border-color: #2a4a3f;
+  background: rgba(14, 33, 26, .92);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .18);
+}
+
+.xmas-app .stepper {
+  border-color: #2a4a3f;
+}
+
+.xmas-app .stepper-item.active,
+.xmas-app .stepper-item.done {
+  border-color: #e63946;
+  color: #ffd166;
+}
+
+.xmas-app .stepper-item.active > span,
+.xmas-app .stepper-item.done > span {
+  border-color: #e63946;
+  background: #e63946;
+  color: #fff;
+}
+
+.xmas-app .field input,
+.xmas-app .field select,
+.xmas-app .field textarea,
+.xmas-app .manual-ticket input {
+  border-color: #315347;
+  background: #0b1a14;
+}
+
+.xmas-app .field input:focus,
+.xmas-app .field select:focus,
+.xmas-app .field textarea:focus,
+.xmas-app .manual-ticket input:focus {
+  border-color: #ffd166;
+}
+
+.xmas-app .dashboard-top,
+.xmas-app .team-roster,
+.xmas-app .roster-title {
+  border-color: #2a4a3f;
+}
+
+.xmas-app .dashboard-event {
+  border: 1px solid rgba(255, 209, 102, .35);
+  background:
+    radial-gradient(ellipse at 90% 10%, rgba(255, 209, 102, .18), transparent 42%),
+    linear-gradient(145deg, #a91f30, #174c36);
+  color: #fff;
+}
+
+.xmas-app .dashboard-event .section-index,
+.xmas-app .dashboard-event p {
+  color: #fff;
+}
+
+.xmas-app .ticket-card {
+  border-color: rgba(255, 209, 102, .45);
+  background: linear-gradient(145deg, #10271d, #0b1913);
+}
+
+.xmas-app .ticket-footer {
+  border-color: #315347;
+}
+
+.xmas-app .announcement-feed article {
+  border-color: #2a4a3f;
+  background: rgba(14, 33, 26, .9);
+}
+
+.xmas-app .announcement-feed article button {
+  border-color: #315347;
+}
+
+.xmas-app .scanner-frame {
+  border-color: rgba(255, 209, 102, .4);
+}
+
+.xmas-app .scanner-corners i {
+  border-color: #e63946;
+}
+
+.xmas-app .admin-workspace {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.xmas-app .admin-workspace-sidebar {
+  border-color: #2a4a3f;
+  background: rgba(8, 24, 17, .94);
+}
+
+.xmas-app .admin-workspace-link:hover,
+.xmas-app .admin-workspace-link.active {
+  background: rgba(230, 57, 70, .16);
+  color: #ffd166;
+}
+
+.xmas-app .workspace-account,
+.xmas-app .workspace-stats > div,
+.xmas-app .workspace-table-wrap,
+.xmas-app .ticket-admin-callout,
+.xmas-app .announcement-form,
+.xmas-app .announcement-history {
+  border-color: #2a4a3f;
+  background: rgba(14, 33, 26, .92);
+}
+
+.xmas-app .workspace-table-wrap th {
+  border-color: #2a4a3f;
+  background: #173126;
+}
+
+.xmas-app .workspace-table-wrap td {
+  border-color: #203d32;
+}
+
+.xmas-app .workspace-search,
+.xmas-app .workspace-toolbar select,
+.xmas-app .announcement-form textarea,
+.xmas-app .workspace-event-settings textarea {
+  border-color: #315347;
+  background: #0b1a14;
+}
+
+.xmas-app .workspace-search:focus-within,
+.xmas-app .announcement-form textarea:focus,
+.xmas-app .workspace-event-settings textarea:focus {
+  border-color: #ffd166;
+}
+
+.xmas-app .workspace-event-settings .field input,
+.xmas-app .workspace-event-settings .field select {
+  border-color: #315347;
+  background: #0b1a14;
+}
+
+.xmas-app .workspace-event-settings .field input:focus,
+.xmas-app .workspace-event-settings .field select:focus {
+  border-color: #ffd166;
+}
+
+.xmas-app .upi-modal-backdrop {
+  place-items: start center;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+
+.xmas-app .upi-modal {
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - max(36px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 850px) {
+  .xmas-app .site-header .main-nav {
+    border-color: rgba(255, 209, 102, .25);
+    background: rgba(7, 25, 17, .98);
+  }
+}

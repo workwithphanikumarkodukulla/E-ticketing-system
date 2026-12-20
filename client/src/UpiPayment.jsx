@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Copy, QrCode, X } from 'lucide-react';
+import QRCode from 'qrcode';
 import { api } from './api.js';
 
 const money = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+const paymentOptions = [
+  { id: 'google-pay', label: 'Google Pay' },
+  { id: 'phonepe', label: 'PhonePe' },
+];
+const phonePeUpiId = '9849765054@ybl';
 
 export default function UpiPayment({ registrationId, registrationName, amount, onPaid, onClose }) {
   const [data, setData] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState(paymentOptions[0].id);
+  const [paymentQr, setPaymentQr] = useState(null);
   const [error, setError] = useState('');
   const [reference, setReference] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -14,6 +22,27 @@ export default function UpiPayment({ registrationId, registrationName, amount, o
   const [copied, setCopied] = useState(false);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
+
+  useEffect(() => {
+    if (!data) return undefined;
+    let active = true;
+    setPaymentQr(null);
+    try {
+      const upiId = paymentMethod === 'phonepe' ? phonePeUpiId : data.upiId;
+      const paymentUri = new URL(data.paymentUri);
+      paymentUri.searchParams.set('pa', upiId);
+      QRCode.toDataURL(paymentUri.toString(), { errorCorrectionLevel: 'M', margin: 2, width: 320 })
+        .then((imageUrl) => {
+          if (active) setPaymentQr({ upiId, paymentUri: paymentUri.toString(), imageUrl });
+        })
+        .catch((e) => {
+          if (active) setError(`Could not create the payment QR code: ${e.message}`);
+        });
+    } catch (e) {
+      setError(`Could not prepare the payment QR code: ${e.message}`);
+    }
+    return () => { active = false; };
+  }, [data, paymentMethod]);
 
   useEffect(() => {
     let active = true;
@@ -51,9 +80,9 @@ export default function UpiPayment({ registrationId, registrationName, amount, o
   }, [registrationId, submitted]);
 
   const copyUpi = async () => {
-    if (!data?.upiId) return;
+    if (!paymentQr?.upiId) return;
     try {
-      await navigator.clipboard.writeText(data.upiId);
+      await navigator.clipboard.writeText(paymentQr.upiId);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -91,9 +120,22 @@ export default function UpiPayment({ registrationId, registrationName, amount, o
         {!data ? <div className="upi-loading"><span className="spinner" /> Creating UPI QR…</div> : (
           <>
             <div className="upi-amount"><span>{registrationName}</span><strong>{money((data.amount || amount * 100) / 100)}</strong></div>
-            <div className="upi-qr"><img src={data.imageUrl} alt="UPI payment QR code" /></div>
-            <button className="upi-id" type="button" onClick={copyUpi}><span>UPI ID</span><strong>{data.upiId}</strong><Copy size={15} />{copied && <small>Copied</small>}</button>
-            {data.paymentUri && <a className="button button-outline upi-open-app" href={data.paymentUri}>Open UPI app</a>}
+            <div className="upi-method-switch" role="group" aria-label="Choose UPI payment app">
+              {paymentOptions.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={paymentMethod === option.id ? 'is-selected' : ''}
+                  aria-pressed={paymentMethod === option.id}
+                  onClick={() => setPaymentMethod(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="upi-qr">{paymentQr ? <img src={paymentQr.imageUrl} alt={`${paymentOptions.find((option) => option.id === paymentMethod)?.label} UPI payment QR code`} /> : <span>Updating payment QR…</span>}</div>
+            <button className="upi-id" type="button" onClick={copyUpi} disabled={!paymentQr}><span>UPI ID</span><strong>{paymentQr?.upiId || 'Loading…'}</strong><Copy size={15} />{copied && <small>Copied</small>}</button>
+            {paymentQr?.paymentUri && <a className="button button-outline upi-open-app" href={paymentQr.paymentUri}>Open UPI app</a>}
             <div className="upi-secure"><BadgeCheck size={16} /> Transfer the exact amount, then submit your UPI transaction reference.</div>
             {submitted ? (
               <div className={`upi-review-status ${status === 'rejected' ? 'is-rejected' : ''}`}>

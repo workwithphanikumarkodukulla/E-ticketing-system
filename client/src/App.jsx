@@ -10,6 +10,7 @@ import ParticipantDashboard from './ParticipantDashboard.jsx';
 import UpiPayment from './UpiPayment.jsx';
 import HacknovaHome from './HacknovaHome.jsx';
 import LoadingIntro from './LoadingIntro.jsx';
+import ChristmasDecor from './ChristmasDecor.jsx';
 
 const EVENT_DATE = new Date('2027-01-05T10:00:00+05:30');
 const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
@@ -251,5 +252,5 @@ export default function App() {
   }, [location.pathname, location.hash, introComplete]);
   const isIntroPlaying = location.pathname === '/' && !introComplete;
   if (isIntroPlaying) return <LoadingIntro onComplete={finishIntro} />;
-  return <div className="app-layout"><Header user={user} logout={logout} /><Routes><Route path="/" element={<HacknovaHome />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></div>;
+  return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Routes><Route path="/" element={<HacknovaHome />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></div>;
 }

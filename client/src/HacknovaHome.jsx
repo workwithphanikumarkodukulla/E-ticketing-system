@@ -19,7 +19,6 @@ import {
 import { api } from "./api.js";
 import "./hacknova.css";
 import "./hacknova-christmas.css"; // NEW: Christmas theme, loads after the base styles
-import ChristmasDecor from "./ChristmasDecor.jsx"; // NEW: snow, lights, Santa, snow layer
 
 const EVENT_START = new Date("2027-01-05T10:00:00+05:30");
 const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
@@ -118,7 +117,6 @@ export default function HacknovaHome() {
 
   return (
     <>
-      <ChristmasDecor />
       <main className="hacknova-page">
         <section className="hacknova-hero" id="home">
           <div className="hacknova-hero-grid" aria-hidden="true" />

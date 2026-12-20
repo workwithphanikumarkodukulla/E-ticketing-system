@@ -5,6 +5,7 @@ import App from './App.jsx';
 import './styles.css';
 import './atmosphere.css';
 import './top-nav.css';
+import './christmas-pages.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
