@@ -224,6 +224,29 @@
   transform: rotate(-12deg);
 }
 
+.hacknova-credit-band {
+  display: flex;
+  justify-content: center;
+  gap: .35em;
+  padding: 14px 20px;
+  background: var(--xmas-red);
+  color: #fff;
+  font: 10px var(--mono);
+  letter-spacing: .04em;
+  text-align: center;
+}
+
+.hacknova-credit-band a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hacknova-credit-band a:hover {
+  color: #ffe29a;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 620px) {
   .xmas-lights { height: 40px; }
@@ -232,6 +255,7 @@
   .xmas-santa { bottom: env(safe-area-inset-bottom, 0px); width: clamp(140px, 42vw, 200px); animation-duration: 16s; }
   .hacknova-art-core::after { height: 60px; }
   .hacknova-hero h1 span::before { top: -.26em; left: -.1em; }
+  .hacknova-credit-band { flex-wrap: wrap; }
 }
 
 /* ---------- Reduced motion: still festive, but calm ---------- */
