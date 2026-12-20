@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import animation from './ani.webm';
 
 /* Falling snow, drawn on one fixed canvas that never blocks clicks. */
 function SnowCanvas() {
@@ -96,58 +97,23 @@ function Lights() {
   );
 }
 
-/* Santa, his sleigh and a red-nosed reindeer, drawn as one inline SVG. */
-function Santa() {
-  return (
-    <div className="xmas-santa" aria-hidden="true">
-      <svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
-        {/* reins and harness */}
-        <path d="M150 70 Q200 58 236 66" fill="none" stroke="#ffd166" strokeWidth="2" />
-        {/* reindeer */}
-        <g>
-          <line x1="238" y1="78" x2="228" y2="104" stroke="#6b4423" strokeWidth="5" strokeLinecap="round" />
-          <line x1="248" y1="80" x2="254" y2="104" stroke="#6b4423" strokeWidth="5" strokeLinecap="round" />
-          <line x1="266" y1="80" x2="280" y2="98" stroke="#6b4423" strokeWidth="5" strokeLinecap="round" />
-          <line x1="274" y1="78" x2="292" y2="92" stroke="#6b4423" strokeWidth="5" strokeLinecap="round" />
-          <ellipse cx="256" cy="70" rx="27" ry="13" fill="#8b5a2b" />
-          <line x1="272" y1="62" x2="290" y2="46" stroke="#8b5a2b" strokeWidth="11" strokeLinecap="round" />
-          <ellipse cx="297" cy="42" rx="11" ry="8" fill="#8b5a2b" transform="rotate(20 297 42)" />
-          <circle cx="307" cy="46" r="4.5" fill="#ff3b3b" />
-          <circle cx="307" cy="46" r="8" fill="#ff3b3b" opacity=".25" />
-          <circle cx="296" cy="39" r="1.6" fill="#1a1a1a" />
-          <path d="M292 34 L286 17 M289 26 L280 22 M296 33 L303 17 M300 25 L309 21" fill="none" stroke="#5a3a1a" strokeWidth="3" strokeLinecap="round" />
-        </g>
-        {/* gift sack */}
-        <path d="M66 58 Q60 32 82 32 Q104 34 98 58 Z" fill="#a1887f" />
-        <circle cx="82" cy="34" r="4" fill="#ffd166" />
-        {/* santa */}
-        <path d="M112 78 Q111 48 130 46 Q149 48 148 78 Z" fill="#e53935" />
-        <rect x="112" y="63" width="36" height="5" fill="#1f1f1f" />
-        <rect x="126" y="62" width="8" height="7" rx="1" fill="#ffd166" />
-        <line x1="142" y1="56" x2="172" y2="68" stroke="#e53935" strokeWidth="7" strokeLinecap="round" />
-        <circle cx="173" cy="69" r="4" fill="#fff" />
-        <circle cx="130" cy="38" r="9.5" fill="#ffd7b5" />
-        <path d="M120 38 Q130 64 140 38 Q130 45 120 38Z" fill="#fff" />
-        <circle cx="133" cy="36" r="1.2" fill="#222" />
-        <path d="M119 33 Q126 10 148 24 L141 33 Z" fill="#e53935" />
-        <rect x="118" y="30" width="25" height="5.5" rx="2.5" fill="#fff" />
-        <circle cx="149" cy="24" r="4.5" fill="#fff" />
-        {/* sleigh */}
-        <path d="M62 56 L100 56 L104 74 L168 74 Q177 74 171 86 Q164 96 150 96 L72 96 Q58 96 58 82 Z" fill="#c62828" />
-        <path d="M60 83 L162 83" stroke="#ffd166" strokeWidth="3" fill="none" />
-        <path d="M80 96 V104 M150 96 V104 M46 106 L178 106 Q192 106 192 92 M46 106 Q36 106 38 95" fill="none" stroke="#ffd166" strokeWidth="4" strokeLinecap="round" />
-      </svg>
-    </div>
-  );
-}
-
 export default function ChristmasDecor() {
   return (
     <>
       <SnowCanvas />
       <Lights />
       <div className="xmas-ground" aria-hidden="true" />
-      <Santa />
+      <video
+        className="xmas-animation"
+        src={animation}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        tabIndex={-1}
+      />
     </>
   );
 }

@@ -86,25 +86,20 @@
   filter: drop-shadow(0 -2px 6px rgba(160, 210, 255, .35));
 }
 
-.xmas-santa {
+.xmas-animation {
   position: fixed;
   bottom: env(safe-area-inset-bottom, 0px);
   left: 0;
   z-index: 45;
   width: clamp(170px, 26vw, 320px);
+  height: auto;
   pointer-events: none;
   animation: xmas-ride 24s linear infinite;
-}
-.xmas-santa svg {
   display: block;
-  width: 100%;
-  height: auto;
-  animation: xmas-bob 1.4s ease-in-out infinite;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35));
 }
 
 @keyframes xmas-ride { from { transform: translateX(-110%); } to { transform: translateX(100vw); } }
-@keyframes xmas-bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
 @keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* ---------- Page colours ---------- */
@@ -252,7 +247,7 @@
   .xmas-lights { height: 40px; }
   .xmas-lights li { flex-basis: 34px; }
   .xmas-ground { height: 26px; background-size: 84px 26px; }
-  .xmas-santa { bottom: env(safe-area-inset-bottom, 0px); width: clamp(140px, 42vw, 200px); animation-duration: 16s; }
+  .xmas-animation { bottom: env(safe-area-inset-bottom, 0px); width: clamp(140px, 42vw, 200px); animation-duration: 16s; }
   .hacknova-art-core::after { height: 60px; }
   .hacknova-hero h1 span::before { top: -.26em; left: -.1em; }
   .hacknova-credit-band { flex-wrap: wrap; }
@@ -261,6 +256,5 @@
 /* ---------- Reduced motion: still festive, but calm ---------- */
 @media (prefers-reduced-motion: reduce) {
   .xmas-lights li::after,
-  .xmas-santa svg { animation: none; }
-  .xmas-santa { animation: none; left: auto; right: 4%; }
+  .xmas-animation { animation: none; left: auto; right: 4%; }
 }
