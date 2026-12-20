@@ -87,7 +87,7 @@ function RegistrationAction({ className = "", registrationOpen = true }) {
   );
 }
 
-export default function HacknovaHome() {
+export default function HacknovaHome({ showCredit = false }) {
   const [event, setEvent] = useState(null);
   const [eventError, setEventError] = useState("");
   useEffect(() => {
@@ -460,6 +460,15 @@ export default function HacknovaHome() {
             </a>
           </div>
         </section>
+
+        {showCredit && (
+          <div className="site-credit-band">
+            <span>Website Designed by</span>
+            <a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">
+              K.V.K. Phani Kumar
+            </a>
+          </div>
+        )}
 
         <footer className="hacknova-footer">
           <Link className="hacknova-footer-brand" to="/">
