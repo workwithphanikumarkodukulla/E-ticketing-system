@@ -27,7 +27,11 @@ export default function LoadingIntro({ onComplete }) {
         onEnded={onComplete}
         onError={onComplete}
       />
-      <span className="loading-intro-label" aria-live="polite">HACKNOVA 2K27</span>
+      <div className="loading-intro-ribbon loading-intro-ribbon-bottom">
+        <span>HACKNOVA 2K27</span>
+        <small>Winter Edition</small>
+        <span className="loading-intro-ribbon-icon" aria-hidden="true">🎀</span>
+      </div>
     </main>
   );
 }

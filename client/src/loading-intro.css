@@ -1,4 +1,9 @@
 .loading-intro{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;overflow:hidden;background:#05060a}
 .loading-intro-video{width:100%;height:100%;object-fit:cover}
 .loading-intro-label{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#e9f2ff;font:10px var(--mono);letter-spacing:.24em;text-shadow:0 2px 15px #000;pointer-events:none}
+.loading-intro-ribbon{position:absolute;z-index:1;display:grid;place-items:center;background:linear-gradient(180deg,#ff4b55,#c81e32 55%,#a81027);color:#fff;font:700 clamp(12px,2.4vw,20px)/1 var(--mono);letter-spacing:.12em;text-align:center;text-shadow:0 2px 4px #6d0715;box-shadow:0 5px 16px #0008}
+.loading-intro-ribbon-bottom{bottom:max(40px,calc(env(safe-area-inset-bottom) + 24px));left:0;width:100%;min-height:clamp(54px,9vh,86px);gap:4px;padding:8px;border-top:3px solid #ffd166}
+.loading-intro-ribbon-bottom span{font-size:clamp(14px,2.4vw,20px)}
+.loading-intro-ribbon-bottom small{font-size:clamp(9px,1.35vw,12px);font-weight:500;letter-spacing:.2em}
+.loading-intro-ribbon-icon{position:absolute;right:clamp(12px,3vw,32px);bottom:6px;font:clamp(20px,3vw,30px)/1 "Segoe UI Emoji",sans-serif}
 @media(prefers-reduced-motion:reduce){.loading-intro-video{display:none}.loading-intro:after{content:"HACKNOVA 2K27";color:#d3fb70;font:700 28px var(--mono);letter-spacing:.12em}}

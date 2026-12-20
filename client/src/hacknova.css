@@ -105,8 +105,7 @@
 .hacknova-footer{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px max(40px,calc((100vw - 1100px)/2));border-top:1px solid var(--hn-edge);color:#9ba0ae}
 .hacknova-footer-brand{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;letter-spacing:.06em}
 .hacknova-footer-brand svg,.hacknova-footer-brand b{color:var(--hn-lime)}
-.hacknova-footer>span,.hacknova-footer>a:last-child{font:9px var(--mono);letter-spacing:.05em}
-.hacknova-footer>a:last-child{display:flex;align-items:center;gap:5px}
+.hacknova-footer>span{font:9px var(--mono);letter-spacing:.05em}
 .hacknova-conduct-acceptance{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:13px;border:1px solid #444854;background:#171923;color:#d4d7e1;font-size:10px;line-height:1.6;cursor:pointer}
 .hacknova-conduct-acceptance input{flex:none;margin:2px 0 0;accent-color:#c5f76b}
 @media(max-width:850px){.hacknova-hero-inner{padding-left:26px;padding-right:26px}.hacknova-hero-art{min-height:320px}.hacknova-highlights{grid-template-columns:repeat(2,1fr)}.hacknova-rules{gap:34px}.hacknova-timeline{grid-template-columns:repeat(2,1fr);row-gap:24px}.hacknova-prizes{margin-left:26px;margin-right:26px}}

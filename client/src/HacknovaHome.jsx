@@ -461,21 +461,11 @@ export default function HacknovaHome() {
           </div>
         </section>
 
-        <div className="hacknova-credit-band">
-          <span>Website Designed by</span>
-          <a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">
-            K.V.K. Phani Kumar
-          </a>
-        </div>
-
         <footer className="hacknova-footer">
           <Link className="hacknova-footer-brand" to="/">
             <Code2 size={18} /> HACKNOVA <b>2K27</b>
           </Link>
           <span>5–6 JANUARY 2027 · CSE DEPARTMENT, ANITS · VISAKHAPATNAM</span>
-          <a href="#home">
-            Back to top <ArrowUpRight size={14} />
-          </a>
         </footer>
       </main>
     </>

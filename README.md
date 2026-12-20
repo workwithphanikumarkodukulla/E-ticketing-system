@@ -109,6 +109,7 @@ All organizer endpoints require a JWT for a user with the `admin` role. Ticket Q
 ## Production Deployment
 
 - Deploy the client and API separately or behind one reverse proxy. Set `CLIENT_URL` to the exact deployed client origin and `VITE_API_URL` to the deployed API base ending in `/api`.
+- For a manually created Render Static Site, add a rewrite rule with source `/*`, destination `/index.html`, and action `Rewrite` so refreshing client routes such as `/register` serves the SPA. The Docker-based client already has an Nginx fallback in `client/nginx.conf`.
 - Use the Neon pooled `DATABASE_URL` for the API and direct `DATABASE_URL_UNPOOLED` for migrations.
 - Set long, unique secrets for `JWT_SECRET` and SMTP. Keep server secrets out of source control. Configure `UPI_ID` to the receiving account monitored by organizers.
 - Serve both over HTTPS, restrict CORS, rotate initial organizer credentials, and configure backups/monitoring.

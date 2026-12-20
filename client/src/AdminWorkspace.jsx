@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, BadgeCheck, Check, ClipboardList, Code2, Download, Megaphone, QrCode, RefreshCw, Search, Settings2, Ticket, Users } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Check, ClipboardList, Code2, Download, Megaphone, QrCode, RefreshCw, Search, Settings2, Ticket, Trash2, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import './admin.css';
@@ -25,6 +25,7 @@ export default function AdminWorkspace({ user }) {
   const [announcement, setAnnouncement] = useState({ title: '', body: '', published: true });
   const [scheduleText, setScheduleText] = useState('');
   const [selectedRegistration, setSelectedRegistration] = useState(null);
+  const [deletingRegistrationId, setDeletingRegistrationId] = useState('');
 
   const load = async () => {
     setBusy(true); setError('');
@@ -61,6 +62,20 @@ export default function AdminWorkspace({ user }) {
     try { await api(`/admin/registrations/${id}/check-in`, { method: 'POST' }); setNotice('Team checked in.'); await load(); }
     catch (e) { setError(e.message); }
   };
+  const deleteRegistration = async (row) => {
+    const confirmed = window.confirm(
+      `Permanently delete ${row.teamName} (${row.registrationId})? This also deletes its payment records, ticket, and check-in history. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+    setError(''); setNotice(''); setDeletingRegistrationId(row._id);
+    try {
+      await api(`/admin/registrations/${row._id}`, { method: 'DELETE' });
+      setSelectedRegistration((current) => current?._id === row._id ? null : current);
+      setNotice(`Registration ${row.registrationId} deleted.`);
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setDeletingRegistrationId(''); }
+  };
   const exportCsv = () => {
     const columns = ['Registration ID', 'Team', 'Leader', 'Email', 'College', 'Team size', 'Payment status', 'Payment ID', 'Amount', 'Registered at'];
     const rows = registrations.map((row) => [row.registrationId, row.teamName, row.leader.name, row.leader.email, row.college, row.members.length + 1, row.paymentStatus, row.payment?.paymentReference || '', row.amount, new Date(row.createdAt).toISOString()]);
@@ -92,7 +107,7 @@ export default function AdminWorkspace({ user }) {
       {tab === 'registrations' && <>
         <div className="workspace-stats">{[['TOTAL TEAMS', stat.totalRegistrations ?? 0], ['PAYMENTS SUCCESSFUL', stat.successfulPayments ?? 0], ['PAYMENT PENDING', stat.pendingPayments ?? 0], ['REJECTED REFERENCES', stat.failedPayments ?? 0], ['REVENUE', `₹${Number(stat.revenue || 0).toLocaleString('en-IN')}`], ['CHECKED IN', stat.checkedIn ?? 0]].map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
         <div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search team, leader, email or registration ID" /></label><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Payment status filter"><option value="all">All payments</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="failed">Failed</option></select><button className="button button-dark" onClick={exportCsv}><Download size={14} /> Export CSV</button></div>
-        <div className="workspace-table-wrap"><table><thead><tr><th>TEAM / REGISTRATION</th><th>TEAM LEADER</th><th>SIZE</th><th>PAYMENT</th><th>REGISTERED</th><th>ENTRY</th></tr></thead><tbody>{registrations.map((row) => <tr key={row._id}><td><button className="registration-detail-trigger" onClick={() => setSelectedRegistration(row)}>{row.teamName}</button><small>{row.registrationId}</small></td><td><strong>{row.leader.name}</strong><small>{row.leader.email}</small></td><td>{row.members.length + 1}</td><td><span className={`status-pill status-${row.paymentStatus}`}>{row.paymentStatus}</span></td><td>{new Date(row.createdAt).toLocaleDateString()}</td><td>{row.checkedInAt ? <span className="checked-label"><Check size={13} /> Checked in</span> : row.paymentStatus === 'paid' ? <button className="table-action" onClick={() => checkInTeam(row._id)}>Check in <ArrowUpRight size={13} /></button> : 'Not eligible'}</td></tr>)}</tbody></table>{!busy && registrations.length === 0 && <div className="table-empty">No registrations match this view.</div>}</div><div className="workspace-table-caption">{registrations.length} matching teams</div>
+        <div className="workspace-table-wrap"><table><thead><tr><th>TEAM / REGISTRATION</th><th>TEAM LEADER</th><th>SIZE</th><th>PAYMENT</th><th>REGISTERED</th><th>ENTRY</th><th>ACTION</th></tr></thead><tbody>{registrations.map((row) => <tr key={row._id}><td><button className="registration-detail-trigger" onClick={() => setSelectedRegistration(row)}>{row.teamName}</button><small>{row.registrationId}</small></td><td><strong>{row.leader.name}</strong><small>{row.leader.email}</small></td><td>{row.members.length + 1}</td><td><span className={`status-pill status-${row.paymentStatus}`}>{row.paymentStatus}</span></td><td>{new Date(row.createdAt).toLocaleDateString()}</td><td>{row.checkedInAt ? <span className="checked-label"><Check size={13} /> Checked in</span> : row.paymentStatus === 'paid' ? <button className="table-action" onClick={() => checkInTeam(row._id)}>Check in <ArrowUpRight size={13} /></button> : 'Not eligible'}</td><td><div className="payment-review-actions"><button className="table-action payment-reject" disabled={Boolean(deletingRegistrationId)} onClick={() => deleteRegistration(row)}>{deletingRegistrationId === row._id ? 'Deleting...' : <><Trash2 size={13} /> Delete</>}</button></div></td></tr>)}</tbody></table>{!busy && registrations.length === 0 && <div className="table-empty">No registrations match this view.</div>}</div><div className="workspace-table-caption">{registrations.length} matching teams</div>
       </>}
       {tab === 'payments' && <><div className="upi-review-warning">Verify each UPI transaction in the receiving bank account before approving it. A submitted reference alone is not proof of payment.</div><div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search team, registration or UPI reference" /></label></div><div className="workspace-table-wrap"><table><thead><tr><th>TEAM</th><th>PROVIDER</th><th>UPI TRANSACTION REFERENCE</th><th>AMOUNT</th><th>STATUS</th><th>UPDATED</th><th>REVIEW</th></tr></thead><tbody>{payments.map((row) => <tr key={row._id}><td><strong>{row.registration?.teamName || 'Registration'}</strong><small>{row.registration?.registrationId}</small></td><td>{row.provider === 'upi_manual' ? 'UPI' : row.provider}</td><td>{row.paymentReference || '—'}</td><td>₹{(row.amount / 100).toLocaleString('en-IN')}</td><td><span className={`status-pill status-${row.status}`}>{row.status.replace('_', ' ')}</span></td><td>{new Date(row.updatedAt).toLocaleString()}</td><td>{row.provider === 'upi_manual' && row.status === 'pending_review' ? <div className="payment-review-actions"><button className="table-action" onClick={() => reviewPayment(row._id, 'approve')}>Verify & approve <Check size={13} /></button><button className="table-action payment-reject" onClick={() => reviewPayment(row._id, 'reject')}>Reject</button></div> : '—'}</td></tr>)}</tbody></table>{!busy && payments.length === 0 && <div className="table-empty">No payments found.</div>}</div></>}
       {tab === 'tickets' && <><div className="ticket-admin-callout"><div><QrCode size={18} /><div><strong>At the door?</strong><small>Use the live scanner to verify QR tokens and prevent repeat entry.</small></div></div><Link className="button button-lime" to="/scanner">Open scanner <ArrowUpRight size={14} /></Link></div><div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ticket ID, team or registration ID" /></label></div><div className="workspace-table-wrap"><table><thead><tr><th>TICKET ID</th><th>TEAM</th><th>REGISTRATION</th><th>PAYMENT</th><th>ISSUED</th><th>CHECK-IN</th></tr></thead><tbody>{tickets.map((row) => <tr key={row._id}><td><strong>{row.ticketId}</strong></td><td>{row.registration?.teamName}</td><td>{row.registration?.registrationId}</td><td><span className={`status-pill status-${row.registration?.paymentStatus}`}>{row.registration?.paymentStatus}</span></td><td>{new Date(row.issuedAt).toLocaleDateString()}</td><td>{row.checkedInAt ? new Date(row.checkedInAt).toLocaleString() : 'Unused'}</td></tr>)}</tbody></table>{!busy && tickets.length === 0 && <div className="table-empty">No tickets match this search.</div>}</div></>}

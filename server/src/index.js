@@ -298,7 +298,6 @@ app.post('/api/payments/upi/:registrationId', auth(), asyncRoute(async (req, res
     upiId: process.env.UPI_ID,
     amountPaise: payment.amount,
     registrationId: registration.registration_id,
-    paymentId: payment.id,
   });
   const imageUrl = await QRCode.toDataURL(paymentUri, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
   res.json({
@@ -474,6 +473,42 @@ app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) =
     values,
   );
   res.json({ registrations: rows.map((row) => mapRegistration(row, row.ticket, row.payment ? mapPayment(row.payment) : null)) });
+}));
+app.delete('/api/admin/registrations/:id', auth('admin'), asyncRoute(async (req, res) => {
+  const parsedId = z.string().uuid().safeParse(req.params.id);
+  if (!parsedId.success) return res.status(400).json({ message: 'Invalid registration ID.' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'SELECT id FROM payments WHERE registration_id = $1 ORDER BY created_at, id FOR UPDATE',
+      [parsedId.data],
+    );
+    const registrationResult = await client.query(
+      'SELECT id, registration_id, team_name FROM registrations WHERE id = $1 FOR UPDATE',
+      [parsedId.data],
+    );
+    const registration = registrationResult.rows[0];
+    if (!registration) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+
+    await client.query('DELETE FROM check_ins WHERE registration_id = $1', [registration.id]);
+    await client.query('DELETE FROM tickets WHERE registration_id = $1', [registration.id]);
+    await client.query('DELETE FROM payments WHERE registration_id = $1', [registration.id]);
+    await client.query('DELETE FROM registrations WHERE id = $1', [registration.id]);
+    await client.query(
+      `UPDATE event_config SET registered_teams = GREATEST(registered_teams - 1, 0), updated_at = now()
+       WHERE key = $1`,
+      ['vibecoding-2026'],
+    );
+    await client.query('COMMIT');
+    res.json({ deleted: true, registrationId: registration.registration_id });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }));
 app.post('/api/admin/payments/:paymentId/approve', auth('admin'), asyncRoute(async (req, res) => {
   try {
