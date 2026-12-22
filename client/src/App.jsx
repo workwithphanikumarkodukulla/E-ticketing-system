@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Check, ChevronDown, CircleHelp, Code2, Download, ExternalLink, Github, Instagram, LockKeyhole, LogOut, Mail, Menu, QrCode, ScanLine, ShieldCheck, Sparkles, Ticket, Trophy, Users, X } from 'lucide-react';
 import { api, clearSession, getSession, saveSession } from './api.js';
-import AdminWorkspace from './AdminWorkspace.jsx';
 import QrScanner from './QrScanner.jsx';
 import AnnouncementsFeed from './AnnouncementsFeed.jsx';
-import ParticipantDashboard from './ParticipantDashboard.jsx';
 import UpiPayment from './UpiPayment.jsx';
 import HacknovaHome from './HacknovaHome.jsx';
 import LoadingIntro from './LoadingIntro.jsx';
 import ChristmasDecor from './ChristmasDecor.jsx';
+
+const AdminWorkspace = lazy(() => import('./AdminWorkspace.jsx'));
+const ParticipantDashboard = lazy(() => import('./ParticipantDashboard.jsx'));
 
 const EVENT_DATE = new Date('2027-01-05T10:00:00+05:30');
 const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
@@ -252,5 +253,5 @@ export default function App() {
   }, [location.pathname, location.hash, introComplete]);
   const isIntroPlaying = location.pathname === '/' && !introComplete;
   if (isIntroPlaying) return <LoadingIntro onComplete={finishIntro} />;
-  return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Routes><Route path="/" element={<HacknovaHome showCredit />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes>{location.pathname !== '/' && <footer className="site-credit-band"><span>Website Designed by</span><a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">K.V.K. Phani Kumar</a></footer>}</div>;
+  return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Suspense fallback={<main className="loading-state"><span className="spinner" /> Loading portal…</main>}><Routes><Route path="/" element={<HacknovaHome showCredit showNotice />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></Suspense>{location.pathname !== '/' && <footer className="site-credit-band"><span>Website Designed by</span><a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">K.V.K. Phani Kumar</a></footer>}</div>;
 }

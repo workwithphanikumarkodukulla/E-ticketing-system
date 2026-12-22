@@ -1,0 +1,253 @@
+.participant-dashboard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+
+.participant-dashboard-nav button {
+  padding: 11px 15px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #a7a9b5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.participant-dashboard-nav button:hover,
+.participant-dashboard-nav button.active {
+  border-bottom-color: #e63946;
+  color: #fff;
+}
+
+.participant-page-panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(15, 17, 26, .85);
+}
+
+.participant-page-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+
+.participant-page-heading > svg {
+  flex: none;
+  margin-top: 3px;
+  color: #ffd166;
+}
+
+.participant-page-heading h2,
+.squad-team-heading h3 {
+  margin: 0;
+  color: #f4f4f6;
+  font-size: 18px;
+}
+
+.participant-page-heading p,
+.squad-team-heading p {
+  margin: 5px 0 0;
+  color: #a7a9b5;
+  font-size: 12px;
+}
+
+.squad-team,
+.submission-team {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .025);
+}
+
+.squad-team-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.squad-team-heading > span {
+  color: #c8f76c;
+  font: 9px var(--mono);
+  letter-spacing: .06em;
+  text-align: right;
+}
+
+.squad-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 8px;
+}
+
+.squad-person {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: rgba(5, 6, 12, .4);
+}
+
+.squad-person .roster-avatar {
+  grid-row: span 2;
+}
+
+.squad-person-main {
+  display: grid;
+  gap: 3px;
+}
+
+.squad-person-main strong {
+  color: #f2f2f5;
+  font-size: 12px;
+}
+
+.squad-person-main small,
+.squad-person-details {
+  color: #a7a9b5;
+  font-size: 10px;
+}
+
+.squad-person-details {
+  grid-column: 2;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.squad-person-details a {
+  color: inherit;
+}
+
+.squad-person-details a:hover {
+  color: #ffd166;
+}
+
+.submission-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.submission-field {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(5, 6, 12, .4);
+}
+
+.submission-field label {
+  display: grid;
+  gap: 7px;
+  color: #e7e7ec;
+  font-size: 11px;
+}
+
+.submission-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #393943;
+  outline: 0;
+  background: #171720;
+  color: #efeff2;
+  font: 11px 'Space Grotesk', sans-serif;
+}
+
+.submission-field input:focus {
+  border-color: #e63946;
+}
+
+.submission-field-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.submission-field-footer > span {
+  color: #9999a8;
+  font-size: 9px;
+}
+
+.submission-field-footer .button {
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 10px;
+}
+
+.submission-field-footer .button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.ticket-member-names {
+  max-width: 62ch;
+  overflow-wrap: anywhere;
+}
+
+.xmas-app .workspace-stats {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.xmas-app .workspace-table-wrap td a {
+  display: inline-block;
+  max-width: 260px;
+  overflow: hidden;
+  color: #ffd166;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.xmas-app .workspace-table-wrap td a:hover {
+  text-decoration: underline;
+}
+
+.xmas-app .status-present {
+  border-color: rgba(154, 222, 130, .4);
+  background: rgba(75, 135, 77, .16);
+  color: #b6ef9c;
+}
+
+.xmas-app .status-absent {
+  border-color: rgba(230, 57, 70, .35);
+  background: rgba(230, 57, 70, .12);
+  color: #ff9a9f;
+}
+
+@media (max-width: 700px) {
+  .participant-page-panel {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .participant-dashboard-nav {
+    gap: 2px;
+  }
+
+  .participant-dashboard-nav button {
+    padding: 10px;
+    font-size: 11px;
+  }
+
+  .squad-team,
+  .submission-team {
+    padding: 12px;
+  }
+
+  .submission-forms {
+    grid-template-columns: 1fr;
+  }
+}

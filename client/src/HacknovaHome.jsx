@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "./api.js";
+import ParachuteNotice from "./ParachuteNotice.jsx";
 import "./hacknova.css";
 import "./hacknova-christmas.css"; // NEW: Christmas theme, loads after the base styles
 
@@ -87,7 +88,7 @@ function RegistrationAction({ className = "", registrationOpen = true }) {
   );
 }
 
-export default function HacknovaHome({ showCredit = false }) {
+export default function HacknovaHome({ showCredit = false, showNotice = false }) {
   const [event, setEvent] = useState(null);
   const [eventError, setEventError] = useState("");
   useEffect(() => {
@@ -477,6 +478,7 @@ export default function HacknovaHome({ showCredit = false }) {
           <span>5–6 JANUARY 2027 · CSE DEPARTMENT, ANITS · VISAKHAPATNAM</span>
         </footer>
       </main>
+      {showNotice && <ParachuteNotice message="Registrations close on December 31st" rise={3.5} hold={6} exit={3} />}
     </>
   );
 }

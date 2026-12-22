@@ -24,12 +24,14 @@ export async function makeTicketPdf(registration, ticket, qrCode = ticket.qrCode
   doc.fillColor('#ffffff').fontSize(30).text(registration.teamName, 42, 103, { width: 380 });
   doc.fillColor('#aaaab5').font('Helvetica').fontSize(11).text(`TEAM LEAD  ${registration.leader.name}`, 42, 166);
   doc.text(`COLLEGE  ${registration.college}`, 42, 190, { width: 380 });
-  doc.fillColor('#c8f76c').font('Helvetica-Bold').fontSize(10).text(`TICKET ID  ${ticket.ticketId}`, 42, 239);
+  const memberNames = (registration.members || []).map((member) => member.name).filter(Boolean).join(', ') || 'No team members listed';
+  doc.fillColor('#aaaab5').font('Helvetica').fontSize(9).text(`TEAM MEMBERS  ${memberNames}`, 42, 216, { width: 380, height: 30, lineGap: 2 });
+  doc.fillColor('#c8f76c').font('Helvetica-Bold').fontSize(10).text(`TICKET ID  ${ticket.ticketId}`, 42, 252);
   const registeredAt = new Date(ticket.issuedAt || ticket.createdAt || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-  doc.fillColor('#aaaab5').font('Helvetica').fontSize(8).text(`REGISTERED  ${registeredAt}`, 42, 265);
-  doc.fillColor('#c8f76c').text('PAYMENT VERIFIED', 42, 279);
+  doc.fillColor('#aaaab5').font('Helvetica').fontSize(8).text(`REGISTERED  ${registeredAt}`, 42, 276);
+  doc.fillColor('#c8f76c').text('PAYMENT VERIFIED', 42, 290);
   const eventDate = new Date(ticket.eventDate || '2027-01-05T10:00:00+05:30').toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-  doc.fillColor('#aaaab5').font('Helvetica').fontSize(10).text(`${eventDate}  ·  ${ticket.venue || 'CSE Department, ANITS'}`, 42, 297, { width: 390 });
+  doc.fillColor('#aaaab5').font('Helvetica').fontSize(10).text(`${eventDate}  ·  ${ticket.venue || 'CSE Department, ANITS'}`, 42, 312, { width: 390 });
   const qrBuffer = qrCode.startsWith('data:image/png;base64,')
     ? Buffer.from(qrCode.slice('data:image/png;base64,'.length), 'base64')
     : await QRCode.toBuffer(qrCode, { type: 'png', width: 250, margin: 1 });

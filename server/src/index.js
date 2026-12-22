@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { validateEnvironment } from './config.js';
 import { buildUpiPaymentUri } from './payments.js';
 import { getTeamPrice, TEAM_PRICING } from './pricing.js';
+import { normalizeProjectUrl } from './project-submissions.js';
 import { sendAnnouncementEmail, sendRegistrationEmail, sendTicketEmail } from './notifications.js';
 
 dotenv.config({ path: fileURLToPath(new URL('../../.env.local', import.meta.url)) });
@@ -54,6 +55,7 @@ const memberSchema = z.object({ name: z.string().trim().min(2).max(100), email: 
 const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80), college: z.string().trim().min(2).max(150), leader: z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20) }), members: z.array(memberSchema).min(1, 'Teams must have at least 2 members.').max(4).default([]), conductAccepted: z.literal(true, { errorMap: () => ({ message: 'Accept the code of conduct to continue.' }) }) });
 const eventSchema = z.object({ name: z.string().trim().min(2).max(120), venue: z.string().trim().min(2).max(200), eventDate: z.coerce.date(), fee: z.number().int().min(1).max(100000), maxTeams: z.number().int().min(1).max(10000), registrationOpen: z.boolean(), schedule: z.array(z.object({ time: z.string().max(40), title: z.string().max(120), detail: z.string().max(300) })).max(30).optional() });
 const announcementSchema = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(2000), published: z.boolean().default(false) });
+const submissionSchema = z.object({ url: z.string().trim().url().max(1000) });
 
 function mapUser(row) {
   if (!row) return null;
@@ -63,14 +65,25 @@ function mapTicket(row) {
   if (!row) return null;
   return { _id: row.id, id: row.id, registration: row.registration_id, ticketId: row.ticket_id, qrCode: row.qr_code, eventDate: row.event_date, venue: row.venue, issuedAt: row.issued_at, createdAt: row.created_at, checkedInAt: row.checked_in_at };
 }
-function mapRegistration(row, ticket = null, payment = null) {
+function mapProjectSubmission(row) {
+  if (!row) return null;
+  return {
+    githubRepoUrl: row.github_repo_url,
+    githubSubmittedAt: row.github_submitted_at,
+    deploymentUrl: row.deployment_url,
+    deploymentSubmittedAt: row.deployment_submitted_at,
+    updatedAt: row.updated_at,
+  };
+}
+function mapRegistration(row, ticket = null, payment = null, projectSubmission = null) {
   if (!row) return null;
   return {
     _id: row.id, id: row.id, registrationId: row.registration_id, user: row.user_id,
     teamName: row.team_name, college: row.college, leader: row.leader, members: row.members,
     paymentStatus: row.payment_status, status: row.status, amount: row.amount,
     ticket: mapTicket(ticket), checkedInAt: row.checked_in_at, createdAt: row.created_at,
-    updatedAt: row.updated_at, payment,
+    updatedAt: row.updated_at, conductAcceptedAt: row.conduct_accepted_at, payment,
+    projectSubmission: mapProjectSubmission(projectSubmission),
   };
 }
 function mapPayment(row, registration = null) {
@@ -259,8 +272,9 @@ app.post('/api/registrations', auth(), validation(registrationSchema), asyncRout
 app.get('/api/registrations/mine', auth(), asyncRoute(async (req, res) => {
   const [registrationResult, payments, announcements] = await Promise.all([
     pool.query(
-      `SELECT r.*, to_jsonb(t) AS ticket
+      `SELECT r.*, to_jsonb(t) AS ticket, to_jsonb(s) AS project_submission
        FROM registrations r LEFT JOIN tickets t ON t.registration_id = r.id
+       LEFT JOIN project_submissions s ON s.registration_id = r.id
        WHERE r.user_id = $1 ORDER BY r.created_at DESC`,
       [req.user.id],
     ),
@@ -268,10 +282,36 @@ app.get('/api/registrations/mine', auth(), asyncRoute(async (req, res) => {
     pool.query('SELECT id, title, body, published_at, created_at FROM announcements WHERE published = true ORDER BY published_at DESC LIMIT 100'),
   ]);
   res.json({
-    registrations: registrationResult.rows.map((row) => mapRegistration(row, row.ticket)),
+    registrations: registrationResult.rows.map((row) => mapRegistration(row, row.ticket, null, row.project_submission)),
     payments: payments.rows.map((row) => mapPayment(row)),
     announcements: announcements.rows.map(mapAnnouncement),
   });
+}));
+app.put('/api/registrations/:id/submissions/:kind', auth(), validation(submissionSchema), asyncRoute(async (req, res) => {
+  const parsedId = z.string().uuid().safeParse(req.params.id);
+  if (!parsedId.success) return res.status(400).json({ message: 'Invalid registration ID.' });
+  if (!['github', 'deployment'].includes(req.params.kind)) return res.status(400).json({ message: 'Unknown submission type.' });
+
+  const registration = await pool.query(
+    'SELECT id FROM registrations WHERE id = $1 AND user_id = $2 AND status <> $3',
+    [parsedId.data, req.user.id, 'cancelled'],
+  );
+  if (!registration.rowCount) return res.status(404).json({ message: 'Registration not found.' });
+
+  const projectUrl = normalizeProjectUrl(req.params.kind, req.body.url);
+
+  const field = req.params.kind === 'github' ? 'github_repo_url' : 'deployment_url';
+  const timestampField = req.params.kind === 'github' ? 'github_submitted_at' : 'deployment_submitted_at';
+  const { rows } = await pool.query(
+    `INSERT INTO project_submissions (registration_id, ${field}, ${timestampField})
+     VALUES ($1, $2, now())
+     ON CONFLICT (registration_id) DO UPDATE SET ${field} = EXCLUDED.${field},
+       ${timestampField} = now(), updated_at = now()
+     RETURNING *`,
+    [parsedId.data, projectUrl],
+  );
+  const submission = mapProjectSubmission(rows[0]);
+  res.json({ submission });
 }));
 
 app.post('/api/payments/upi/:registrationId', auth(), asyncRoute(async (req, res) => {
@@ -432,6 +472,7 @@ app.get('/api/admin/analytics', auth('admin'), asyncRoute(async (req, res) => {
     pool.query(
       `SELECT
          (SELECT count(*)::int FROM registrations WHERE status <> 'cancelled') AS total_registrations,
+         (SELECT COALESCE(sum(jsonb_array_length(members) + 1), 0)::int FROM registrations WHERE status <> 'cancelled') AS total_students,
          (SELECT count(*)::int FROM payments WHERE status = 'paid') AS successful_payments,
          (SELECT count(*)::int FROM payments WHERE status IN ('created', 'pending_review', 'approving')) AS pending_payments,
          (SELECT count(*)::int FROM payments WHERE status = 'rejected') AS failed_payments`,
@@ -445,6 +486,7 @@ app.get('/api/admin/analytics', auth('admin'), asyncRoute(async (req, res) => {
   const row = totals.rows[0];
   res.json({
     totalRegistrations: row.total_registrations,
+    totalStudents: row.total_students,
     successfulPayments: row.successful_payments,
     pendingPayments: row.pending_payments,
     failedPayments: row.failed_payments,
@@ -454,7 +496,7 @@ app.get('/api/admin/analytics', auth('admin'), asyncRoute(async (req, res) => {
 }));
 app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) => {
   const values = [];
-  const conditions = [];
+  const conditions = ["r.status <> 'cancelled'"];
   if (['pending', 'paid', 'failed', 'refunded'].includes(req.query.status)) {
     values.push(req.query.status);
     conditions.push(`r.payment_status = $${values.length}`);
@@ -468,11 +510,12 @@ app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) =
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const { rows } = await pool.query(
     `SELECT r.*, (SELECT to_jsonb(t) FROM tickets t WHERE t.registration_id = r.id) AS ticket,
-       (SELECT to_jsonb(p) FROM payments p WHERE p.registration_id = r.id ORDER BY p.created_at DESC LIMIT 1) AS payment
+       (SELECT to_jsonb(p) FROM payments p WHERE p.registration_id = r.id ORDER BY p.created_at DESC LIMIT 1) AS payment,
+       (SELECT to_jsonb(s) FROM project_submissions s WHERE s.registration_id = r.id) AS project_submission
      FROM registrations r ${where} ORDER BY r.created_at DESC LIMIT $${values.length}`,
     values,
   );
-  res.json({ registrations: rows.map((row) => mapRegistration(row, row.ticket, row.payment ? mapPayment(row.payment) : null)) });
+  res.json({ registrations: rows.map((row) => mapRegistration(row, row.ticket, row.payment ? mapPayment(row.payment) : null, row.project_submission)) });
 }));
 app.delete('/api/admin/registrations/:id', auth('admin'), asyncRoute(async (req, res) => {
   const parsedId = z.string().uuid().safeParse(req.params.id);
@@ -585,6 +628,44 @@ app.get('/api/admin/check-ins', auth('admin'), asyncRoute(async (req, res) => {
     registration: { _id: row.registration.id, registrationId: row.registration.registration_id, teamName: row.registration.team_name, leader: row.registration.leader },
     checkedInBy: { name: row.organizer.name, email: row.organizer.email },
   })) });
+}));
+app.get('/api/admin/attendance', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.registration_id, r.team_name, r.college, r.leader, r.members,
+       r.payment_status, r.status, r.checked_in_at, u.name AS checked_in_by
+     FROM registrations r
+     LEFT JOIN check_ins c ON c.registration_id = r.id
+     LEFT JOIN users u ON u.id = c.checked_in_by
+     WHERE r.status <> 'cancelled' ORDER BY r.team_name, r.registration_id`,
+  );
+  const students = rows.flatMap((registration) => {
+    const roster = [
+      { ...registration.leader, role: 'TEAM LEAD' },
+      ...registration.members.map((member) => ({ ...member, role: 'TEAM MEMBER' })),
+    ];
+    return roster.map((student) => ({
+      ...student,
+      teamName: registration.team_name,
+      registrationId: registration.registration_id,
+      college: registration.college,
+      paymentStatus: registration.payment_status,
+      registrationStatus: registration.status,
+      checkedInAt: registration.checked_in_at,
+      checkedInBy: registration.checked_in_by,
+      attendance: registration.checked_in_at ? 'Present' : 'Absent',
+    }));
+  });
+  res.json({ students });
+}));
+app.get('/api/admin/submissions', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.*, to_jsonb(s) AS project_submission
+     FROM registrations r LEFT JOIN project_submissions s ON s.registration_id = r.id
+     WHERE r.status <> 'cancelled' ORDER BY r.created_at DESC LIMIT 1000`,
+  );
+  res.json({
+    submissions: rows.map((row) => mapRegistration(row, null, null, row.project_submission)),
+  });
 }));
 app.put('/api/admin/event', auth('admin'), validation(eventSchema), asyncRoute(async (req, res) => {
   const { rows } = await pool.query(

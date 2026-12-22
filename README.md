@@ -81,27 +81,27 @@ To send registration and ticket messages, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_US
 
 The event API seeds Hacknova 2K27, the CSE Department at ANITS, a January 5, 2027 start, and a 100-team limit. Registration opens on December 20, 2026. Registration fees are fixed per team size: 2 members ₹700, 3 members ₹999, 4 members ₹1,300, and 5 members ₹1,500. Organizer event settings are available from the dashboard; registration closes when the organizer turns it off or the configured team limit is reached.
 
-Run `npm run migrate` from the `server` directory before deploying the updated API. Migration `002_hacknova_2027.sql` updates the event configuration and registration schema, including the code-of-conduct acceptance timestamp.
+Run `npm run migrate` from the `server` directory before deploying the updated API. Migration `002_hacknova_2027.sql` updates the event configuration and registration schema; migration `003_project_submissions.sql` adds the separate team project-link submissions.
 
 ## Main Routes
 
 - `/` — intro video followed by Hacknova event information, schedule, prizes, rules, and registration fees
 - `/register` — 3-step team registration and UPI QR payment
 - `/login` — participant sign-in
-- `/dashboard` — registration status, team roster, digital ticket, PDF download
+- `/dashboard` — registration status, ticket with team member names, My Squad roster, and separate project-link submissions
 - `/admin/login` — organizer sign-in
-- `/admin` — analytics, registration search/filter/export, manual check-in, event settings
+- `/admin` — team/student totals, full team roster and CSV export, present/absent attendance export, project submission review, payment review, and event settings
 - `/scanner` — camera QR scanner and manual token verification for organizers
 
 ## API Overview
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 - `GET /api/event`, `GET /api/announcements`
-- `POST /api/registrations`, `GET /api/registrations/mine`
+- `POST /api/registrations`, `GET /api/registrations/mine`, `PUT /api/registrations/:id/submissions/:kind`
 - `POST /api/payments/upi/:registrationId`, `POST /api/payments/upi/:registrationId/submit`, `GET /api/payments/status/:registrationId`
 - `POST /api/admin/payments/:paymentId/approve`, `POST /api/admin/payments/:paymentId/reject`
 - `POST /api/tickets/verify`, `POST /api/tickets/check-in`
-- `GET /api/admin/analytics`, `/api/admin/registrations`, `/api/admin/payments`, `/api/admin/tickets`, `/api/admin/check-ins`
+- `GET /api/admin/analytics`, `/api/admin/registrations`, `/api/admin/payments`, `/api/admin/tickets`, `/api/admin/check-ins`, `/api/admin/attendance`, `/api/admin/submissions`
 - `PUT /api/admin/event`, `POST /api/admin/announcements`, `GET /api/admin/announcements`
 
 All organizer endpoints require a JWT for a user with the `admin` role. Ticket QR content is a cryptographically random bearer token; Neon Postgres stores only its SHA-256 hash for lookup. A unique check-in record prevents reuse. Registration, payment, ticket, and check-in records are related with UUID foreign keys and unique indexes.
@@ -136,4 +136,4 @@ Run the API container with `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (for migratio
 
 ## Notes
 
-All application data (users, registrations, UPI payment references, tickets, check-ins, event settings, and announcements) is stored in Neon Postgres. The schema migrations are in `server/migrations/`. Applying them creates or updates the schema; they do not import historical MongoDB records. Direct UPI transfers are manually reconciled; there is no automatic payment confirmation. Do not start the updated API against a database until the migrations have been applied.
+All application data (users, registrations, UPI payment references, tickets, check-ins, project submissions, event settings, and announcements) is stored in Neon Postgres. The schema migrations are in `server/migrations/`. Applying them creates or updates the schema; they do not import historical MongoDB records. Direct UPI transfers are manually reconciled; there is no automatic payment confirmation. Do not start the updated API against a database until the migrations have been applied.
