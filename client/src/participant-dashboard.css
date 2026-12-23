@@ -22,6 +22,88 @@
   color: #fff;
 }
 
+.participant-announcement {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 209, 102, .45);
+  background: linear-gradient(135deg, rgba(91, 39, 31, .45), rgba(15, 17, 26, .9));
+}
+
+.participant-announcement-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 2px;
+}
+
+.participant-announcement-heading > svg {
+  flex: none;
+  margin-top: 2px;
+  color: #ffd166;
+}
+
+.participant-announcement-heading h2 {
+  margin: 5px 0 0;
+  color: #fff;
+  font-size: 16px;
+}
+
+.participant-announcement > p {
+  margin: 0;
+  color: #c4c6d0;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.participant-announcement > strong {
+  color: #ffd166;
+  font-size: 11px;
+}
+
+.participant-whatsapp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(74, 222, 128, .4);
+  background: rgba(15, 72, 43, .28);
+  color: #effff4;
+  text-decoration: none;
+}
+
+.participant-whatsapp > svg:first-child {
+  flex: none;
+  color: #4ade80;
+}
+
+.participant-whatsapp > svg:last-child {
+  flex: none;
+  margin-left: auto;
+  color: #a7e8ba;
+}
+
+.participant-whatsapp > span {
+  display: grid;
+  gap: 4px;
+}
+
+.participant-whatsapp strong {
+  font-size: 11px;
+}
+
+.participant-whatsapp small {
+  color: #b6c8bc;
+  font-size: 9px;
+}
+
+.participant-whatsapp:hover {
+  border-color: #4ade80;
+  background: rgba(15, 92, 48, .4);
+}
+
 .participant-page-panel {
   display: grid;
   gap: 16px;
@@ -196,6 +278,17 @@
 .ticket-member-names {
   max-width: 62ch;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .participant-announcement {
+    padding: 15px;
+  }
+
+  .participant-announcement-heading h2 {
+    font-size: 14px;
+    line-height: 1.45;
+  }
 }
 
 .xmas-app .workspace-stats {

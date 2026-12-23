@@ -24,7 +24,7 @@ function Holly({ x, y, rotate = 0 }) {
 }
 
 export default function ParachuteNotice({
-  message = 'Registrations close on December 31st',
+  message = 'Registration closes on December 31.',
   rise = 3.5,
   hold = 6,
   exit = 3,

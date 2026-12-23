@@ -5,14 +5,20 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
+  BedDouble,
+  Cable,
   CalendarDays,
   Check,
   Clock3,
+  Cookie,
   Code2,
   Laptop,
   MapPin,
-  ShieldCheck,
+  PlugZap,
+  Snowflake,
+  Smartphone,
   Sparkles,
+  Ticket,
   Trophy,
   Users,
 } from "lucide-react";
@@ -23,18 +29,33 @@ import "./hacknova-christmas.css"; // NEW: Christmas theme, loads after the base
 
 const EVENT_START = new Date("2027-01-05T10:00:00+05:30");
 const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
+const THEMES = [
+  "Generative AI and Agentic AI",
+  "Smart Education and Accessibility",
+  "Smart Cities and Sustainable Technology",
+  "Healthcare Technology and Smart Healthcare",
+  "Agriculture and Rural Technology",
+  "Smart Campus and Intelligent Automation",
+  "Smart Education and EdTech",
+  "Green Technology and Sustainable Development",
+  "Open Innovation Track",
+];
 const RULES = [
   {
     title: "Build it during the hackathon",
     text: "Projects must be created during the 24-hour event. Pre-built projects are disqualified. Open-source tools, APIs, datasets, and AI assistants are allowed when declared; copied projects are not.",
   },
   {
-    title: "Choose a domain",
-    text: "Select one project domain when submitting. Teams may change their domain before Round 1.",
+    title: "Choose a theme",
+    text: "Use any listed theme as your starting point, or bring an original idea for the Open Innovation track.",
   },
   {
     title: "Show your work",
     text: "Use a public or shared GitHub repository with commits visible from the start. Include a clear README with the problem, solution, setup, and tech stack. A working prototype is required; slides alone are not a submission.",
+  },
+  {
+    title: "Align your pitch, prototype and repository",
+    text: "Teams may be disqualified if their pitch does not align with the problem statement, their prototype is improperly configured, or their project repository is inaccessible or incomplete.",
   },
   {
     title: "Submit by 9:00 AM on 6 January",
@@ -123,13 +144,11 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           <div className="hacknova-hero-grid" aria-hidden="true" />
           <div className="hacknova-hero-inner">
             <div className="hacknova-hero-copy">
-              <div className="hacknova-eyebrow hacknova-presenter">
-                <span /> <strong>Cursors 2K27</strong><em>Presents</em>
+              <p className="hacknova-department">Department of CSE - ANITS presents</p>
+              <div className="hacknova-event-presenter">
+                <strong>Cursors 2K27</strong>
+                <span>National Level Hackathon</span>
               </div>
-              <p className="hacknova-department">Department of CSE - ANITS</p>
-              <p className="hacknova-kicker">
-                CODE <b>+</b> CREATIVITY <b>+</b> COMPETITION
-              </p>
               <h1>
                 HACKNOVA
                 <br />
@@ -140,6 +159,10 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
                 problem into a working solution, and build something that
                 matters in 24 hours.
               </p>
+              <div className="hacknova-pass-callout">
+                <Ticket size={19} />
+                <p><strong>Entry pass required</strong><span>Your pass is issued after your registration payment is verified. Download it from your dashboard and bring it for event entry.</span></p>
+              </div>
               <div className="hacknova-actions">
                 <RegistrationAction
                   registrationOpen={event?.registrationOpen === true}
@@ -197,7 +220,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
 
         <section className="hacknova-overview" id="event-details">
           <div className="hacknova-section-heading">
-            <span className="hacknova-index">01 / THE CHALLENGE</span>
+            <span className="hacknova-index">01 / EVENT AT A GLANCE</span>
             <h2>
               One team. One idea.
               <br />
@@ -251,14 +274,31 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           </div>
         </section>
 
+        <section className="hacknova-themes" id="themes">
+          <div className="hacknova-section-heading">
+            <span className="hacknova-index">02 / CHOOSE YOUR DIRECTION</span>
+            <h2>Hackathon<br /><span>themes.</span></h2>
+            <p>Choose a theme as your starting point, or bring a fresh idea to the Open Innovation track.</p>
+          </div>
+          <div className="hacknova-theme-grid">
+            {THEMES.map((title, index) => (
+              <article className="hacknova-theme-card" key={title}>
+                <span className="hacknova-theme-number">0{index + 1}</span>
+                <Snowflake size={21} aria-hidden="true" />
+                <h3>{title}</h3>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section className="hacknova-schedule" id="schedule">
           <div className="hacknova-schedule-heading">
             <div>
-              <span className="hacknova-index">02 / TWO ROUNDS</span>
+              <span className="hacknova-index">03 / EVENT TIMELINE</span>
               <h2>
-                Plan the build.
+                Check in.
                 <br />
-                <span>Deliver the demo.</span>
+                <span>Build. Pitch. Demo.</span>
               </h2>
             </div>
             <div className="hacknova-venue">
@@ -272,6 +312,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           </div>
           <div className="hacknova-timeline">
             <article>
+              <CalendarDays className="hacknova-timeline-icon" aria-hidden="true" />
               <span className="hacknova-round">CHECK-IN</span>
               <time>5 JAN · 8:30 AM</time>
               <h3>Team reporting</h3>
@@ -281,12 +322,14 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
               </p>
             </article>
             <article>
+              <Clock3 className="hacknova-timeline-icon" aria-hidden="true" />
               <span className="hacknova-round">THE 24-HOUR BUILD</span>
               <time>5 JAN · 10:00 AM → 6 JAN · 10:00 AM</time>
               <h3>Hackathon begins</h3>
               <p>Build for 24 hours on campus. Wi-Fi will be provided.</p>
             </article>
             <article>
+              <Sparkles className="hacknova-timeline-icon" aria-hidden="true" />
               <span className="hacknova-round">ROUND 1</span>
               <time>5 JAN · 5:00 PM ONWARDS</time>
               <h3>Idea, prototype & pitch</h3>
@@ -296,12 +339,19 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
               </p>
             </article>
             <article>
+              <Check className="hacknova-timeline-icon" aria-hidden="true" />
+              <span className="hacknova-round">FINAL SUBMISSION</span>
+              <time>6 JAN · BY 9:00 AM</time>
+              <h3>Submit your project</h3>
+              <p>Shortlisted teams submit their complete implementation, source code and project files through the portal.</p>
+            </article>
+            <article>
+              <BadgeCheck className="hacknova-timeline-icon" aria-hidden="true" />
               <span className="hacknova-round">ROUND 2</span>
-              <time>6 JAN · 9:00 AM SUBMISSION · 10:00 AM ONWARDS</time>
-              <h3>Final submission & demo</h3>
+              <time>6 JAN · 10:00 AM ONWARDS</time>
+              <h3>Final demonstration</h3>
               <p>
-                Shortlisted teams submit the complete implementation, source
-                code, and project files, then demonstrate the final solution.
+                Present and demonstrate your final solution to the judges.
               </p>
             </article>
           </div>
@@ -309,7 +359,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
 
         <section className="hacknova-rules" id="rules">
           <div className="hacknova-rules-heading">
-            <span className="hacknova-index">03 / READ BEFORE YOU BUILD</span>
+            <span className="hacknova-index">04 / READ BEFORE YOU BUILD</span>
             <h2>
               Rules of the
               <br />
@@ -346,7 +396,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
               </article>
             ))}
             <article>
-              <span>06</span>
+              <span>07</span>
               <div>
                 <h3>Stay for the full event</h3>
                 <p>
@@ -361,45 +411,50 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
 
         <section className="hacknova-logistics">
           <div className="hacknova-logistics-intro">
-            <span className="hacknova-index">04 / COME PREPARED</span>
+            <span className="hacknova-index">05 / PARTICIPANT GUIDE</span>
             <h2>
-              Bring your tools.
+              What to bring.
               <br />
-              <span>Bring your best.</span>
+              <span>What to expect.</span>
             </h2>
           </div>
           <div className="hacknova-logistics-grid">
             <article>
               <Laptop />
-              <h3>Bring your setup</h3>
-              <p>
-                Laptop, charger, any hardware you need, and an Airtel SIM. Wi-Fi
-                is provided; bring a dongle if you need an Ethernet port.
-              </p>
+              <h3>Laptop</h3>
+              <p>Bring a laptop for building and presenting your project.</p>
             </article>
             <article>
-              <ShieldCheck />
-              <h3>Respect the community</h3>
-              <p>
-                Treat participants, volunteers, and judges with respect.
-                Harassment, discrimination, offensive project content, or
-                tampering with other teams, the network, or venue systems are
-                not allowed.
-              </p>
+              <PlugZap />
+              <h3>Charger</h3>
+              <p>Bring your laptop charger and any essential power accessories.</p>
             </article>
             <article>
-              <Code2 />
-              <h3>Declare your tools</h3>
-              <p>
-                Open-source libraries, APIs, datasets, and AI tools are allowed.
-                Declare what you use. Do not copy existing projects.
-              </p>
+              <Cable />
+              <h3>Network OTG</h3>
+              <p>Bring a network OTG adapter and Ethernet cables if your setup requires them.</p>
+            </article>
+            <article>
+              <Smartphone />
+              <h3>Airtel one-day pack</h3>
+              <p>Keep an active Airtel one-day data pack available as a backup connection.</p>
+            </article>
+            <article>
+              <BedDouble />
+              <h3>Accommodation</h3>
+              <p>Accommodation will be provided for participants.</p>
+            </article>
+            <article>
+              <Cookie />
+              <h3>Food arrangements</h3>
+              <p>Only snacks will be provided. Please arrange your meals accordingly.</p>
             </article>
           </div>
           <p className="hacknova-conduct-note">
-            <Check size={16} /> Teams will confirm acceptance of the code of
-            conduct during registration. Violations receive a warning and may
-            lead to disqualification.
+            <Check size={16} /> Keep your college ID and mandatory entry pass
+            ready for check-in. Be respectful to participants, volunteers and
+            judges; harassment, discrimination, or tampering with venue systems
+            is not allowed.
           </p>
         </section>
         {eventError && (
@@ -413,16 +468,12 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
             <Trophy size={32} />
           </div>
           <div>
-            <span className="hacknova-index">05 / YOUR NEXT CHAPTER</span>
+            <span className="hacknova-index">06 / YOUR NEXT CHAPTER</span>
             <h2>
               Build it.
               <br />
               <span>Show the world.</span>
             </h2>
-            <p>
-              Working prototype. Clear README. Confident demo. Make your 24
-              hours count.
-            </p>
           </div>
           <strong>
             ₹50,000<small>TOTAL PRIZE POOL</small>
@@ -431,7 +482,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
 
         <section className="hacknova-contact" id="contact">
           <div>
-            <span className="hacknova-index">06 / NEED HELP?</span>
+            <span className="hacknova-index">07 / NEED HELP?</span>
             <h2>
               Talk to the
               <br />
@@ -480,7 +531,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           <Link className="hacknova-jury-link" to="/jury/login">JURY ACCESS</Link>
         </footer>
       </main>
-      {showNotice && <ParachuteNotice message="Registrations close on December 31st" rise={3.5} hold={6} exit={3} />}
+      {showNotice && <ParachuteNotice message="Registration closes on December 31." rise={3.5} hold={6} exit={3} />}
     </>
   );
 }

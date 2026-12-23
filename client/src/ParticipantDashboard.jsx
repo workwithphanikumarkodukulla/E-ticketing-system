@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BadgeCheck, CalendarDays, Check, Download, ExternalLink, LockKeyhole, QrCode, Ticket, Users } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, Check, Download, ExternalLink, LockKeyhole, MessageCircle, Megaphone, QrCode, Ticket, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import UpiPayment from './UpiPayment.jsx';
@@ -96,6 +96,18 @@ export default function ParticipantDashboard({ user }) {
       <div className="dashboard-mark"><span className="brand-mark"><Ticket size={18} /></span></div>
     </div>
     {error && <div className="notice notice-error">{error}</div>}
+    <section className="participant-announcement" aria-labelledby="team-lead-announcement">
+      <div className="participant-announcement-heading"><Megaphone size={19} /><div><span className="section-index">IMPORTANT ANNOUNCEMENT</span><h2 id="team-lead-announcement">For all registered Team Leads</h2></div></div>
+      <p>All registered Team Leads must check their dashboards regularly for important updates and announcements.</p>
+      <p>The entire hackathon process, from event entry to exit, is digital. Activities, instructions, submissions, event-related actions and other required procedures will be managed through the official website.</p>
+      <p>Updates, changes and instructions will be published on your dashboard. Check it regularly and complete all required actions on the website.</p>
+      <strong>Stay updated. Stay informed. Don’t miss any instructions!</strong>
+    </section>
+    <a className="participant-whatsapp" href="https://chat.whatsapp.com/Bu2f27taNoXA85NreQn8js" target="_blank" rel="noopener noreferrer">
+      <MessageCircle size={21} />
+      <span><strong>Join the Hacknova 2K27 WhatsApp group</strong><small>Get participant updates and event reminders.</small></span>
+      <ExternalLink size={16} aria-hidden="true" />
+    </a>
     {loading ? <div className="loading-state"><span className="spinner" /> Loading your dashboard…</div>
       : !registrations.length ? <div className="empty-state"><div className="empty-icon"><Ticket /></div><span className="section-index">NO TEAM YET</span><h2>Your seat is still open.</h2><p>Register your team to get started. It takes about five minutes.</p><Link className="button button-lime" to="/register">Register a team <ArrowRight size={16} /></Link></div>
         : <>
@@ -158,7 +170,7 @@ function TeamOverview({ registration, event, onDownload, onPaid }) {
         <div className="ticket-footer"><span>5–6 JAN 2027 <i>·</i> CSE DEPARTMENT, ANITS</span><span><BadgeCheck size={15} /> PAYMENT VERIFIED</span></div>
       </div>
       <button className="button button-outline" onClick={onDownload}><Download size={16} /> Download PDF</button>
-    </div> : <div className="pending-payment"><div><LockKeyhole size={18} /><div><strong>Ticket unlocks after payment</strong><p>Payment is {registration.paymentStatus}. Finish checkout to confirm your team and receive tickets.</p></div></div><RetryPayment registration={registration} onPaid={onPaid} /></div>}
+    </div> : <div className="pending-payment"><div><LockKeyhole size={18} /><div><strong>Your entry pass is being prepared</strong><p>Your team’s entry pass will be available here after your payment is verified. We’re arranging the best possible seating for your team. Please check your dashboard to view and download the pass once it’s ready.</p></div></div><RetryPayment registration={registration} onPaid={onPaid} /></div>}
   </section>;
 }
 
