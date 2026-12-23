@@ -3,6 +3,7 @@ import { ArrowUpRight, BadgeCheck, Check, ClipboardList, Code2, Download, Extern
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import './admin.css';
+import './admin-leaderboard.css';
 import './admin-modal.css';
 
 function Brand() {
