@@ -40,6 +40,8 @@ const THEMES = [
   "Green Technology and Sustainable Development",
   "Open Innovation Track",
 ];
+const DISQUALIFICATION_WARNING =
+  "Teams may be disqualified if their pitch does not align with the problem statement, their prototype is improperly configured, or their project repository is inaccessible or incomplete.";
 const RULES = [
   {
     title: "Build it during the hackathon",
@@ -55,7 +57,7 @@ const RULES = [
   },
   {
     title: "Align your pitch, prototype and repository",
-    text: "Teams may be disqualified if their pitch does not align with the problem statement, their prototype is improperly configured, or their project repository is inaccessible or incomplete.",
+    text: DISQUALIFICATION_WARNING,
   },
   {
     title: "Submit by 9:00 AM on 6 January",
@@ -335,7 +337,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
               <h3>Idea, prototype & pitch</h3>
               <p>
                 Analyse the problem, explain your idea, implement it, show a
-                working prototype, and present your PPT.
+                working prototype, and present your PPT. {DISQUALIFICATION_WARNING}
               </p>
             </article>
             <article>
@@ -395,17 +397,6 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
                 </div>
               </article>
             ))}
-            <article>
-              <span>07</span>
-              <div>
-                <h3>Stay for the full event</h3>
-                <p>
-                  Teams must remain on campus for the full 24 hours until the
-                  organisers declare the hackathon complete. Judges’ decisions
-                  are final.
-                </p>
-              </div>
-            </article>
           </div>
         </section>
 
