@@ -144,7 +144,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           <div className="hacknova-hero-grid" aria-hidden="true" />
           <div className="hacknova-hero-inner">
             <div className="hacknova-hero-copy">
-              <p className="hacknova-department">Department of CSE - ANITS presents</p>
+              <p className="hacknova-department">ANITS - Department of CSE presents</p>
               <div className="hacknova-event-presenter">
                 <strong>Cursors 2K27</strong>
                 <span>National Level Hackathon</span>

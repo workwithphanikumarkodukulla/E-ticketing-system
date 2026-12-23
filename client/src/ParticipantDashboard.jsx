@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BadgeCheck, CalendarDays, Check, Download, ExternalLink, LockKeyhole, MessageCircle, Megaphone, QrCode, Ticket, Users } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, Check, Clock3, Download, ExternalLink, LockKeyhole, MessageCircle, Megaphone, QrCode, Ticket, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import UpiPayment from './UpiPayment.jsx';
 import './participant-dashboard.css';
 
 const defaultDate = '2027-01-05T10:00:00+05:30';
+const paymentWindowMs = 2 * 60 * 60 * 1000;
 const money = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 const eventDateLabel = (value) => new Date(value || defaultDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const dashboardPages = [['overview', 'Overview'], ['squad', 'My Squad'], ['submissions', 'Submissions']];
@@ -115,7 +116,7 @@ export default function ParticipantDashboard({ user }) {
             {dashboardPages.map(([id, label]) => <button key={id} type="button" className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>{label}</button>)}
           </nav>
           {page === 'overview' && <div className="dashboard-content">
-            {registrations.map((registration) => <TeamOverview key={registration._id} registration={registration} event={event} onDownload={() => downloadTicket(registration)} onPaid={load} />)}
+            {registrations.map((registration) => <TeamOverview key={registration._id} registration={registration} latestPayment={data.payments?.find((payment) => payment.registration === registration._id)} event={event} onDownload={() => downloadTicket(registration)} onPaid={load} />)}
             <aside className="dashboard-event"><div><span className="section-index">SAVE THE DATE</span><h3>We’ll see you<br />at ANITS.</h3><p>{eventDateLabel(event?.eventDate)}<br />{event?.venue || 'ANITS, Visakhapatnam'}</p></div><CalendarDays /></aside>
           </div>}
           {page === 'squad' && <section className="participant-page-panel">
@@ -158,8 +159,10 @@ export default function ParticipantDashboard({ user }) {
   </main>;
 }
 
-function TeamOverview({ registration, event, onDownload, onPaid }) {
+function TeamOverview({ registration, latestPayment, event, onDownload, onPaid }) {
   const teamSize = registration.members.length + 1;
+  const paymentNeedsReview = ['pending_review', 'approving'].includes(latestPayment?.status);
+  const paymentDeadline = new Date(new Date(registration.createdAt).getTime() + paymentWindowMs);
   return <section className="team-dashboard" key={registration._id}>
     <div className="team-topline"><div><span className="section-index">YOUR TEAM / {registration.registrationId}</span><h2>{registration.teamName}</h2><p>{registration.college}</p></div><span className={`status-pill status-${registration.paymentStatus}`}>{registration.paymentStatus === 'paid' ? <Check size={13} /> : <span className="status-dot" />}{registration.paymentStatus}</span></div>
     <div className="dashboard-facts"><div><small>REGISTRATION ID</small><strong>{registration.registrationId}</strong></div><div><small>TEAM SIZE</small><strong>{teamSize} makers</strong></div><div><small>PAYMENT</small><strong>{money(registration.amount)} · {registration.paymentStatus}</strong></div><div><small>STATUS</small><strong>{registration.status}</strong></div></div>
@@ -170,7 +173,14 @@ function TeamOverview({ registration, event, onDownload, onPaid }) {
         <div className="ticket-footer"><span>5–6 JAN 2027 <i>·</i> CSE DEPARTMENT, ANITS</span><span><BadgeCheck size={15} /> PAYMENT VERIFIED</span></div>
       </div>
       <button className="button button-outline" onClick={onDownload}><Download size={16} /> Download PDF</button>
-    </div> : <div className="pending-payment"><div><LockKeyhole size={18} /><div><strong>Your entry pass is being prepared</strong><p>Your team’s entry pass will be available here after your payment is verified. We’re arranging the best possible seating for your team. Please check your dashboard to view and download the pass once it’s ready.</p></div></div><RetryPayment registration={registration} onPaid={onPaid} /></div>}
+    </div> : <div className="pending-payment">
+      {registration.status === 'pending' && registration.paymentStatus !== 'paid' && !paymentNeedsReview && <div className="pending-expiry-warning">
+        <Clock3 size={18} />
+        <p><strong>Complete payment within 2 hours of registering</strong><span>If payment is not completed by <time dateTime={paymentDeadline.toISOString()}>{paymentDeadline.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>, this team registration will be automatically removed.</span></p>
+      </div>}
+      <div><LockKeyhole size={18} /><div><strong>Your entry pass is being prepared</strong><p>Your team’s entry pass will be available here after your payment is verified. We’re arranging the best possible seating for your team. Please check your dashboard to view and download the pass once it’s ready.</p></div></div>
+      <RetryPayment registration={registration} onPaid={onPaid} />
+    </div>}
   </section>;
 }
 

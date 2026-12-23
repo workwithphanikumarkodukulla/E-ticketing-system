@@ -280,6 +280,40 @@
   overflow-wrap: anywhere;
 }
 
+.pending-expiry-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(255, 190, 92, .4);
+  background: rgba(91, 61, 25, .22);
+}
+
+.pending-expiry-warning > svg {
+  flex: none;
+  margin-top: 2px;
+  color: #ffc46b;
+}
+
+.pending-expiry-warning p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: #d3d0c8;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.pending-expiry-warning strong {
+  color: #ffe0ad;
+}
+
+.pending-expiry-warning time {
+  color: #fff;
+  font-weight: 600;
+}
+
 @media (max-width: 620px) {
   .participant-announcement {
     padding: 15px;

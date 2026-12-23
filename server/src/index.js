@@ -840,6 +840,63 @@ app.use((error, req, res, next) => {
   res.status(500).json({ message: 'Server error. Please try again later.' });
 });
 
+async function removeExpiredPendingRegistrations() {
+  const { rows: candidates } = await pool.query(
+    `SELECT r.id FROM registrations r
+     WHERE r.status = 'pending' AND r.payment_status <> 'paid'
+       AND r.created_at <= now() - interval '2 hours'
+       AND NOT EXISTS (
+         SELECT 1 FROM payments p
+         WHERE p.registration_id = r.id AND p.status IN ('pending_review', 'approving', 'paid')
+       )
+     ORDER BY r.created_at LIMIT 100`,
+  );
+  let removed = 0;
+  for (const candidate of candidates) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'SELECT id FROM payments WHERE registration_id = $1 ORDER BY id FOR UPDATE',
+        [candidate.id],
+      );
+      const registration = await client.query(
+        `SELECT r.id FROM registrations r
+         WHERE r.id = $1 AND r.status = 'pending' AND r.payment_status <> 'paid'
+           AND r.created_at <= now() - interval '2 hours'
+           AND NOT EXISTS (
+             SELECT 1 FROM payments p
+             WHERE p.registration_id = r.id AND p.status IN ('pending_review', 'approving', 'paid')
+           )
+         FOR UPDATE OF r`,
+        [candidate.id],
+      );
+      if (!registration.rowCount) {
+        await client.query('COMMIT');
+        continue;
+      }
+
+      await client.query('DELETE FROM check_ins WHERE registration_id = $1', [candidate.id]);
+      await client.query('DELETE FROM tickets WHERE registration_id = $1', [candidate.id]);
+      await client.query('DELETE FROM payments WHERE registration_id = $1', [candidate.id]);
+      await client.query('DELETE FROM registrations WHERE id = $1', [candidate.id]);
+      await client.query(
+        `UPDATE event_config SET registered_teams = GREATEST(registered_teams - 1, 0), updated_at = now()
+         WHERE key = $1`,
+        ['vibecoding-2026'],
+      );
+      await client.query('COMMIT');
+      removed += 1;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  return removed;
+}
+
 async function start() {
   await pool.query('SELECT 1');
   await pool.query(
@@ -872,8 +929,19 @@ async function start() {
     }
   }
   const server = app.listen(port, () => console.log(`Hacknova API listening on http://0.0.0.0:${port} (Neon Postgres)`));
+  const cleanupExpiredRegistrations = () => {
+    removeExpiredPendingRegistrations()
+      .then((count) => {
+        if (count) console.log(`Removed ${count} unpaid registration(s) past the 2-hour payment window.`);
+      })
+      .catch((error) => console.error('Automatic unpaid registration cleanup failed:', error));
+  };
+  cleanupExpiredRegistrations();
+  const registrationCleanupTimer = setInterval(cleanupExpiredRegistrations, 60_000);
+  registrationCleanupTimer.unref();
   const shutdown = (signal) => {
     console.log(`${signal} received. Shutting down gracefully.`);
+    clearInterval(registrationCleanupTimer);
     server.close(async () => {
       await pool.end();
       process.exit(0);
