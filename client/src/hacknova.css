@@ -7,8 +7,12 @@
 .hacknova-eyebrow,.hacknova-index{font:10px var(--mono);letter-spacing:.13em;color:#a6a8b4}
 .hacknova-eyebrow{display:flex;align-items:center;gap:9px}
 .hacknova-eyebrow>span{width:7px;height:7px;border-radius:50%;background:var(--hn-lime);box-shadow:0 0 12px var(--hn-lime)}
+.hacknova-eyebrow strong{font-weight:700;color:#f5f6fb}
+.hacknova-presenter strong{padding:4px 8px;border:1px solid rgba(211,251,112,.45);background:rgba(211,251,112,.1);color:var(--hn-lime);font:700 clamp(20px,2.5vw,30px)/1 'Space Grotesk',sans-serif;letter-spacing:-.04em}
+.hacknova-presenter em{font:500 12px var(--mono);font-style:normal;color:#e4e6ec}
+.hacknova-department{margin:8px 0 0;color:#e4e6ec;font-size:13px;font-weight:700;letter-spacing:.03em}
 .hacknova-eyebrow i{font-style:normal;color:var(--hn-lime)}
-.hacknova-kicker{margin:27px 0 8px;color:var(--hn-cyan);font:11px var(--mono);letter-spacing:.19em}
+.hacknova-kicker{margin:18px 0 8px;color:var(--hn-cyan);font:11px var(--mono);letter-spacing:.19em}
 .hacknova-kicker b{padding:0 4px;color:var(--hn-lime)}
 .hacknova-hero h1{margin:0;font-size:clamp(72px,10vw,128px);line-height:.78;font-weight:700;letter-spacing:-.085em}
 .hacknova-hero h1 span{display:inline-block;margin-top:12px;color:var(--hn-lime)}
@@ -106,6 +110,7 @@
 .hacknova-footer-brand{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;letter-spacing:.06em}
 .hacknova-footer-brand svg,.hacknova-footer-brand b{color:var(--hn-lime)}
 .hacknova-footer>span{font:9px var(--mono);letter-spacing:.05em}
+.hacknova-jury-link{font:8px var(--mono);letter-spacing:.07em;color:#a6d35c}
 .hacknova-conduct-acceptance{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:13px;border:1px solid #444854;background:#171923;color:#d4d7e1;font-size:10px;line-height:1.6;cursor:pointer}
 .hacknova-conduct-acceptance input{flex:none;margin:2px 0 0;accent-color:#c5f76b}
 @media(max-width:850px){.hacknova-hero-inner{padding-left:26px;padding-right:26px}.hacknova-hero-art{min-height:320px}.hacknova-highlights{grid-template-columns:repeat(2,1fr)}.hacknova-rules{gap:34px}.hacknova-timeline{grid-template-columns:repeat(2,1fr);row-gap:24px}.hacknova-prizes{margin-left:26px;margin-right:26px}}

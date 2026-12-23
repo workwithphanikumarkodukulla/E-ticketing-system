@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: hacknova-client
+    runtime: static
+    buildCommand: npm ci --prefix client && npm --prefix client run build
+    staticPublishPath: client/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

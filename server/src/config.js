@@ -1,11 +1,20 @@
 export function validateEnvironment(env = process.env) {
   const isProduction = env.NODE_ENV === 'production';
   const required = ['DATABASE_URL', 'JWT_SECRET', 'CLIENT_URL', 'UPI_ID'];
-  if (isProduction) required.push('ADMIN_EMAIL', 'ADMIN_PASSWORD');
+  if (isProduction) required.push('ADMIN_EMAIL', 'ADMIN_PASSWORD', 'JURY_EMAIL', 'JURY_PASSWORD');
 
   const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+  if (Boolean(env.JURY_EMAIL?.trim()) !== Boolean(env.JURY_PASSWORD?.trim())) {
+    throw new Error('JURY_EMAIL and JURY_PASSWORD must be configured together.');
+  }
+  if (env.JURY_EMAIL && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.JURY_EMAIL)) {
+    throw new Error('JURY_EMAIL must be a valid email address.');
+  }
+  if (env.JURY_PASSWORD && env.JURY_PASSWORD.length < 16) {
+    throw new Error('JURY_PASSWORD must contain at least 16 characters.');
   }
 
   if (/^(replace|change|your)[-_ ]/i.test(env.JWT_SECRET)) {

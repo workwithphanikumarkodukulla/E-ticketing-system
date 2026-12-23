@@ -123,9 +123,10 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           <div className="hacknova-hero-grid" aria-hidden="true" />
           <div className="hacknova-hero-inner">
             <div className="hacknova-hero-copy">
-              <div className="hacknova-eyebrow">
-                <span /> ANITS CSE PRESENTS <i>/</i> NATIONAL LEVEL HACKATHON
+              <div className="hacknova-eyebrow hacknova-presenter">
+                <span /> <strong>Cursors 2K27</strong><em>Presents</em>
               </div>
+              <p className="hacknova-department">Department of CSE - ANITS</p>
               <p className="hacknova-kicker">
                 CODE <b>+</b> CREATIVITY <b>+</b> COMPETITION
               </p>
@@ -465,7 +466,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
         {showCredit && (
           <div className="site-credit-band">
             <span>Website Designed by</span>
-            <a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">
+            <a href="https://www.linkedin.com/in/phanikumarkodukulla" target="_blank" rel="noopener noreferrer">
               K.V.K. Phani Kumar
             </a>
           </div>
@@ -476,6 +477,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
             <Code2 size={18} /> HACKNOVA <b>2K27</b>
           </Link>
           <span>5–6 JANUARY 2027 · CSE DEPARTMENT, ANITS · VISAKHAPATNAM</span>
+          <Link className="hacknova-jury-link" to="/jury/login">JURY ACCESS</Link>
         </footer>
       </main>
       {showNotice && <ParachuteNotice message="Registrations close on December 31st" rise={3.5} hold={6} exit={3} />}

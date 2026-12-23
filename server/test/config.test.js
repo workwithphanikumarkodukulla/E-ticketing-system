@@ -43,3 +43,15 @@ test('rejects malformed UPI IDs', () => {
     UPI_ID: 'not-a-upi-id',
   }), /UPI_ID/);
 });
+
+test('requires jury credentials together and with a strong password', () => {
+  const base = {
+    NODE_ENV: 'development',
+    DATABASE_URL: 'postgresql://user:password@localhost/vibecoding',
+    JWT_SECRET: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890',
+    CLIENT_URL: 'http://localhost:5173',
+    UPI_ID: 'vibecoding@okaxis',
+  };
+  assert.throws(() => validateEnvironment({ ...base, JURY_EMAIL: 'jury@example.com' }), /configured together/);
+  assert.throws(() => validateEnvironment({ ...base, JURY_EMAIL: 'jury@example.com', JURY_PASSWORD: 'short' }), /16 characters/);
+});

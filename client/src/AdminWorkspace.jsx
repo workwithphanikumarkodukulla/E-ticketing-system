@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, BadgeCheck, Check, ClipboardList, Code2, Download, ExternalLink, Megaphone, QrCode, RefreshCw, Search, Settings2, Ticket, Trash2, Users } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Check, ClipboardList, Code2, Download, ExternalLink, Megaphone, QrCode, RefreshCw, Search, Settings2, Ticket, Trash2, Trophy, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import './admin.css';
@@ -12,7 +12,7 @@ function Brand() {
 const tabs = [
   ['registrations', 'Registrations', ClipboardList], ['teams', 'Teams', Users], ['submissions', 'Submissions', ExternalLink],
   ['payments', 'Payments', ClipboardList], ['tickets', 'Tickets', Ticket],
-  ['checkins', 'Check-in & attendance', BadgeCheck], ['announcements', 'Announcements', Megaphone], ['event', 'Event settings', Settings2],
+  ['checkins', 'Check-in & attendance', BadgeCheck], ['leaderboard', 'Leaderboard', Trophy], ['announcements', 'Announcements', Megaphone], ['event', 'Event settings', Settings2],
 ];
 
 function downloadCsv(filename, columns, rows) {
@@ -31,7 +31,7 @@ function downloadCsv(filename, columns, rows) {
 
 export default function AdminWorkspace({ user }) {
   const [tab, setTab] = useState('registrations');
-  const [state, setState] = useState({ stats: null, registrations: [], payments: [], tickets: [], attendance: [], submissions: [], announcements: [], event: null });
+  const [state, setState] = useState({ stats: null, registrations: [], payments: [], tickets: [], attendance: [], submissions: [], leaderboard: { teams: [], awards: [] }, announcements: [], event: null });
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [notice, setNotice] = useState('');
@@ -45,13 +45,22 @@ export default function AdminWorkspace({ user }) {
   const load = async () => {
     setBusy(true); setError('');
     try {
-      const [stats, registrations, payments, tickets, attendance, submissions, announcements, event] = await Promise.all([
-        api('/admin/analytics'), api('/admin/registrations'), api('/admin/payments'), api('/admin/tickets'), api('/admin/attendance'), api('/admin/submissions'), api('/admin/announcements'), api('/event'),
+      const [stats, registrations, payments, tickets, attendance, submissions, leaderboard, announcements, event] = await Promise.all([
+        api('/admin/analytics'), api('/admin/registrations'), api('/admin/payments'), api('/admin/tickets'), api('/admin/attendance'), api('/admin/submissions'), api('/admin/leaderboard'), api('/admin/announcements'), api('/event'),
       ]);
-      setState({ stats, registrations: registrations.registrations, payments: payments.payments, tickets: tickets.tickets, attendance: attendance.students, submissions: submissions.submissions, announcements: announcements.announcements, event: event.event });
+      setState({ stats, registrations: registrations.registrations, payments: payments.payments, tickets: tickets.tickets, attendance: attendance.students, submissions: submissions.submissions, leaderboard, announcements: announcements.announcements, event: event.event });
       setScheduleText((event.event.schedule || []).map((item) => `${item.time} | ${item.title} | ${item.detail}`).join('\n'));
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
+  };
+  const refreshLeaderboard = async () => {
+    setError('');
+    try {
+      const leaderboard = await api('/admin/leaderboard');
+      setState((current) => ({ ...current, leaderboard }));
+    } catch (e) {
+      setError(e.message);
+    }
   };
   const reviewPayment = async (paymentId, action) => {
     setError(''); setNotice('');
@@ -63,6 +72,7 @@ export default function AdminWorkspace({ user }) {
     } catch (e) { setError(e.message); }
   };
   useEffect(() => { load(); }, []);
+  useEffect(() => { if (tab === 'leaderboard') refreshLeaderboard(); }, [tab]);
 
   const registrations = useMemo(() => state.registrations.filter((row) => {
     const matchesStatus = filter === 'all' || row.paymentStatus === filter;
@@ -147,6 +157,28 @@ export default function AdminWorkspace({ user }) {
       {tab === 'submissions' && <>
         <div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search teams, registration IDs or leaders" /></label></div>
         <div className="workspace-table-wrap"><table><thead><tr><th>TEAM / REGISTRATION</th><th>TEAM LEAD</th><th>GITHUB REPOSITORY</th><th>DEPLOYMENT URL</th><th>SUBMITTED</th></tr></thead><tbody>{state.submissions.filter((row) => `${row.teamName} ${row.registrationId} ${row.leader.name}`.toLowerCase().includes(query.toLowerCase())).map((row) => <tr key={row._id}><td><strong>{row.teamName}</strong><small>{row.registrationId}</small></td><td>{row.leader.name}<small>{row.leader.email}</small></td><td>{row.projectSubmission?.githubRepoUrl ? <a href={row.projectSubmission.githubRepoUrl} target="_blank" rel="noopener noreferrer">{row.projectSubmission.githubRepoUrl}</a> : 'Not submitted'}<small>{row.projectSubmission?.githubSubmittedAt ? new Date(row.projectSubmission.githubSubmittedAt).toLocaleString() : ''}</small></td><td>{row.projectSubmission?.deploymentUrl ? <a href={row.projectSubmission.deploymentUrl} target="_blank" rel="noopener noreferrer">{row.projectSubmission.deploymentUrl}</a> : 'Not submitted'}<small>{row.projectSubmission?.deploymentSubmittedAt ? new Date(row.projectSubmission.deploymentSubmittedAt).toLocaleString() : ''}</small></td><td>{row.projectSubmission?.updatedAt ? new Date(row.projectSubmission.updatedAt).toLocaleString() : 'No submissions'}</td></tr>)}</tbody></table>{!busy && state.submissions.length === 0 && <div className="table-empty">No teams registered yet.</div>}</div>
+      </>}
+      {tab === 'leaderboard' && <>
+        <div className="leaderboard-intro">
+          <div><Trophy size={20} /><div><strong>Jury-scored standings</strong><small>Team averages include every registered participant. Final ranking requires scores in both rounds.</small></div></div>
+          <button className="button button-outline" onClick={refreshLeaderboard}><RefreshCw size={14} /> Refresh standings</button>
+        </div>
+        <div className="leaderboard-awards">
+          {state.leaderboard.awards.map((award) => <article className={`leaderboard-award award-rank-${award.rank}`} key={award.rank}>
+            <span>{award.award}</span><strong>{award.teamName}</strong><small>{award.overallAverage.toFixed(2)} / 100 · Rank {award.rank}</small>
+          </article>)}
+          {!state.leaderboard.awards.length && <div className="leaderboard-empty">Awards will appear when at least one team has complete marks for both rounds.</div>}
+        </div>
+        <div className="workspace-table-wrap leaderboard-table-wrap"><table><thead><tr><th>RANK / TEAM</th><th>ROUND 1 AVG</th><th>ROUND 2 AVG</th><th>OVERALL / AWARD</th><th>INDIVIDUAL MARKS</th></tr></thead><tbody>
+          {state.leaderboard.teams.map((team) => <tr key={team.id}>
+            <td><strong>{team.rank ? `#${team.rank} · ` : ''}{team.teamName}</strong><small>{team.registrationId} · {team.teamSize} members</small></td>
+            <td>{team.rounds[1].average === null ? 'Awaiting all scores' : `${team.rounds[1].average.toFixed(2)} / 100`}</td>
+            <td>{team.rounds[2].average === null ? 'Awaiting all scores' : `${team.rounds[2].average.toFixed(2)} / 100`}</td>
+            <td>{team.overallAverage === null ? 'Not ranked yet' : <><strong>{team.overallAverage.toFixed(2)} / 100</strong><small>{team.award || `Rank ${team.rank}`}</small></>}</td>
+            <td><details className="leaderboard-details"><summary>View marks</summary>{[1, 2].map((round) => <section key={round}><strong>Round {round}</strong>{team.rounds[round].scores.map((person) => <p key={person.participantEmail}>{person.participantName}: {person.score === null ? 'Not scored' : `${person.score} / 100`}</p>)}</section>)}</details></td>
+          </tr>)}
+        </tbody></table>{!busy && state.leaderboard.teams.length === 0 && <div className="table-empty">No paid, confirmed teams to rank yet.</div>}</div>
+        <p className="leaderboard-tiebreak">Tie-break order: overall average, Round 2 average, Round 1 average, then team name.</p>
       </>}
       {tab === 'payments' && <><div className="upi-review-warning">Verify each UPI transaction in the receiving bank account before approving it. A submitted reference alone is not proof of payment.</div><div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search team, registration or UPI reference" /></label></div><div className="workspace-table-wrap"><table><thead><tr><th>TEAM</th><th>PROVIDER</th><th>UPI TRANSACTION REFERENCE</th><th>AMOUNT</th><th>STATUS</th><th>UPDATED</th><th>REVIEW</th></tr></thead><tbody>{payments.map((row) => <tr key={row._id}><td><strong>{row.registration?.teamName || 'Registration'}</strong><small>{row.registration?.registrationId}</small></td><td>{row.provider === 'upi_manual' ? 'UPI' : row.provider}</td><td>{row.paymentReference || '—'}</td><td>₹{(row.amount / 100).toLocaleString('en-IN')}</td><td><span className={`status-pill status-${row.status}`}>{row.status.replace('_', ' ')}</span></td><td>{new Date(row.updatedAt).toLocaleString()}</td><td>{row.provider === 'upi_manual' && row.status === 'pending_review' ? <div className="payment-review-actions"><button className="table-action" onClick={() => reviewPayment(row._id, 'approve')}>Verify & approve <Check size={13} /></button><button className="table-action payment-reject" onClick={() => reviewPayment(row._id, 'reject')}>Reject</button></div> : '—'}</td></tr>)}</tbody></table>{!busy && payments.length === 0 && <div className="table-empty">No payments found.</div>}</div></>}
       {tab === 'tickets' && <><div className="ticket-admin-callout"><div><QrCode size={18} /><div><strong>At the door?</strong><small>Use the live scanner to verify QR tokens and prevent repeat entry.</small></div></div><Link className="button button-lime" to="/scanner">Open scanner <ArrowUpRight size={14} /></Link></div><div className="workspace-toolbar"><label className="workspace-search"><Search size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ticket ID, team or registration ID" /></label></div><div className="workspace-table-wrap"><table><thead><tr><th>TICKET ID</th><th>TEAM</th><th>REGISTRATION</th><th>PAYMENT</th><th>ISSUED</th><th>CHECK-IN</th></tr></thead><tbody>{tickets.map((row) => <tr key={row._id}><td><strong>{row.ticketId}</strong></td><td>{row.registration?.teamName}</td><td>{row.registration?.registrationId}</td><td><span className={`status-pill status-${row.registration?.paymentStatus}`}>{row.registration?.paymentStatus}</span></td><td>{new Date(row.issuedAt).toLocaleDateString()}</td><td>{row.checkedInAt ? new Date(row.checkedInAt).toLocaleString() : 'Unused'}</td></tr>)}</tbody></table>{!busy && tickets.length === 0 && <div className="table-empty">No tickets match this search.</div>}</div></>}

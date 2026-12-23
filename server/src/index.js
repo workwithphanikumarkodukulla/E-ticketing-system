@@ -13,6 +13,7 @@ import { validateEnvironment } from './config.js';
 import { buildUpiPaymentUri } from './payments.js';
 import { getTeamPrice, TEAM_PRICING } from './pricing.js';
 import { normalizeProjectUrl } from './project-submissions.js';
+import { buildLeaderboard } from './jury-scoring.js';
 import { sendAnnouncementEmail, sendRegistrationEmail, sendTicketEmail } from './notifications.js';
 
 dotenv.config({ path: fileURLToPath(new URL('../../.env.local', import.meta.url)) });
@@ -56,6 +57,12 @@ const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80)
 const eventSchema = z.object({ name: z.string().trim().min(2).max(120), venue: z.string().trim().min(2).max(200), eventDate: z.coerce.date(), fee: z.number().int().min(1).max(100000), maxTeams: z.number().int().min(1).max(10000), registrationOpen: z.boolean(), schedule: z.array(z.object({ time: z.string().max(40), title: z.string().max(120), detail: z.string().max(300) })).max(30).optional() });
 const announcementSchema = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(2000), published: z.boolean().default(false) });
 const submissionSchema = z.object({ url: z.string().trim().url().max(1000) });
+const juryScoreSchema = z.object({
+  scores: z.array(z.object({
+    participantEmail: emailSchema,
+    score: z.number().min(0).max(100),
+  })).min(2).max(5),
+});
 
 function mapUser(row) {
   if (!row) return null;
@@ -98,6 +105,18 @@ function mapPayment(row, registration = null) {
 function mapAnnouncement(row) {
   return { _id: row.id, id: row.id, title: row.title, body: row.body, published: row.published, publishedAt: row.published_at, createdBy: row.created_by, createdAt: row.created_at, updatedAt: row.updated_at };
 }
+async function getJuryScores(registrations) {
+  if (!registrations.length) return [];
+  const { rows } = await pool.query(
+    `SELECT s.registration_id, s.round, s.participant_email, s.participant_name,
+       s.score, scorer.name AS scorer_name, s.updated_at
+     FROM jury_scores s JOIN users scorer ON scorer.id = s.scored_by
+     WHERE s.registration_id = ANY($1::uuid[])
+     ORDER BY s.registration_id, s.round, s.participant_email`,
+    [registrations.map((registration) => registration.id)],
+  );
+  return rows;
+}
 function issueToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, tokenSecret, { expiresIn: '7d', issuer: 'vibecoding-api', audience: 'vibecoding-client' });
 }
@@ -115,7 +134,7 @@ function auth(requiredRole) {
       const { rows } = await pool.query('SELECT id, name, email, phone, role FROM users WHERE id = $1', [payload.sub]);
       const user = mapUser(rows[0]);
       if (!user) return res.status(401).json({ message: 'Account no longer exists.' });
-      if (requiredRole && user.role !== requiredRole) return res.status(403).json({ message: 'Organizer access is required.' });
+      if (requiredRole && user.role !== requiredRole) return res.status(403).json({ message: 'This account does not have permission to access this resource.' });
       req.user = user;
       next();
     } catch (error) { next(error); }
@@ -286,6 +305,88 @@ app.get('/api/registrations/mine', auth(), asyncRoute(async (req, res) => {
     payments: payments.rows.map((row) => mapPayment(row)),
     announcements: announcements.rows.map(mapAnnouncement),
   });
+}));
+app.get('/api/jury/teams', auth('jury'), asyncRoute(async (req, res) => {
+  const search = String(req.query.search || '').trim().slice(0, 100);
+  const values = [];
+  let searchClause = '';
+  if (search) {
+    values.push(`%${search}%`);
+    searchClause = `AND (r.team_name ILIKE $1 OR r.registration_id ILIKE $1
+      OR r.leader->>'name' ILIKE $1 OR r.members::text ILIKE $1)`;
+  }
+  values.push(1000);
+  const { rows } = await pool.query(
+    `SELECT r.id, r.registration_id, r.team_name, r.college, r.leader, r.members
+     FROM registrations r
+     WHERE r.status = 'confirmed' AND r.payment_status = 'paid' ${searchClause}
+     ORDER BY r.team_name LIMIT $${values.length}`,
+    values,
+  );
+  const result = buildLeaderboard(rows, await getJuryScores(rows));
+  res.json({ teams: result.teams });
+}));
+app.put('/api/jury/rounds/:round/registrations/:id', auth('jury'), validation(juryScoreSchema), asyncRoute(async (req, res) => {
+  const round = Number(req.params.round);
+  if (![1, 2].includes(round)) return res.status(400).json({ message: 'Round must be 1 or 2.' });
+  const registrationId = z.string().uuid().safeParse(req.params.id);
+  if (!registrationId.success) return res.status(400).json({ message: 'Invalid registration ID.' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const registrationResult = await client.query(
+      `SELECT id, registration_id, team_name, college, leader, members
+       FROM registrations
+       WHERE id = $1 AND status = 'confirmed' AND payment_status = 'paid'
+       FOR UPDATE`,
+      [registrationId.data],
+    );
+    const registration = registrationResult.rows[0];
+    if (!registration) throw Object.assign(new Error('Paid, confirmed team not found.'), { status: 404 });
+
+    const roster = [registration.leader, ...registration.members];
+    const rosterEmails = roster.map((person) => String(person.email).toLowerCase());
+    const submittedEmails = req.body.scores.map((entry) => entry.participantEmail);
+    if (new Set(rosterEmails).size !== rosterEmails.length) {
+      throw Object.assign(new Error('This team has duplicate participant emails and cannot be scored.'), { status: 409 });
+    }
+    if (submittedEmails.length !== rosterEmails.length
+      || new Set(submittedEmails).size !== submittedEmails.length
+      || rosterEmails.some((email) => !submittedEmails.includes(email))) {
+      throw Object.assign(new Error('Submit one score for every team member, including the team lead.'), { status: 400 });
+    }
+
+    await client.query(
+      'DELETE FROM jury_scores WHERE registration_id = $1 AND round = $2',
+      [registration.id, round],
+    );
+    const savedScores = [];
+    for (const entry of req.body.scores) {
+      const participant = roster.find((person) => String(person.email).toLowerCase() === entry.participantEmail);
+      const { rows } = await client.query(
+        `INSERT INTO jury_scores
+           (registration_id, round, participant_email, participant_name, score, scored_by)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING participant_email, participant_name, score, updated_at`,
+        [registration.id, round, entry.participantEmail, participant.name, entry.score, req.user.id],
+      );
+      savedScores.push({
+        participantEmail: rows[0].participant_email,
+        participantName: rows[0].participant_name,
+        score: Number(rows[0].score),
+        scorerName: req.user.name,
+        updatedAt: rows[0].updated_at,
+      });
+    }
+    await client.query('COMMIT');
+    res.json({ registrationId: registration.id, round, scores: savedScores });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }));
 app.put('/api/registrations/:id/submissions/:kind', auth(), validation(submissionSchema), asyncRoute(async (req, res) => {
   const parsedId = z.string().uuid().safeParse(req.params.id);
@@ -492,6 +593,22 @@ app.get('/api/admin/analytics', auth('admin'), asyncRoute(async (req, res) => {
     failedPayments: row.failed_payments,
     revenue: Math.round(Number(revenue.rows[0].total) / 100),
     checkedIn: checkIns.rows[0].total,
+  });
+}));
+app.get('/api/admin/leaderboard', auth('admin'), asyncRoute(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, registration_id, team_name, college, leader, members
+     FROM registrations
+     WHERE status = 'confirmed' AND payment_status = 'paid'
+     ORDER BY team_name LIMIT 1000`,
+  );
+  const result = buildLeaderboard(rows, await getJuryScores(rows));
+  res.json({
+    teams: result.teams,
+    awards: result.rankedTeams.slice(0, 5).map((team) => ({
+      rank: team.rank, award: team.award, teamName: team.teamName,
+      registrationId: team.registrationId, overallAverage: team.overallAverage,
+    })),
   });
 }));
 app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) => {
@@ -738,6 +855,21 @@ async function start() {
        ON CONFLICT (email) DO UPDATE SET role = 'admin', updated_at = now()`,
       ['Hacknova Organizer', email, await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)],
     );
+  }
+  if (process.env.JURY_EMAIL && process.env.JURY_PASSWORD) {
+    const email = process.env.JURY_EMAIL.toLowerCase();
+    const juryAccount = await pool.query(
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ('Hacknova Jury', $1, $2, 'jury')
+       ON CONFLICT (email) DO UPDATE
+         SET name = 'Hacknova Jury', password_hash = EXCLUDED.password_hash, updated_at = now()
+         WHERE users.role = 'jury'
+       RETURNING id`,
+      [email, await bcrypt.hash(process.env.JURY_PASSWORD, 12)],
+    );
+    if (!juryAccount.rowCount) {
+      throw new Error('JURY_EMAIL is already assigned to an account with a different role.');
+    }
   }
   const server = app.listen(port, () => console.log(`Hacknova API listening on http://0.0.0.0:${port} (Neon Postgres)`));
   const shutdown = (signal) => {

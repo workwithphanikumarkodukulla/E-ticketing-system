@@ -12,6 +12,7 @@ import ChristmasDecor from './ChristmasDecor.jsx';
 
 const AdminWorkspace = lazy(() => import('./AdminWorkspace.jsx'));
 const ParticipantDashboard = lazy(() => import('./ParticipantDashboard.jsx'));
+const JuryWorkspace = lazy(() => import('./JuryWorkspace.jsx'));
 
 const EVENT_DATE = new Date('2027-01-05T10:00:00+05:30');
 const TEAM_PRICING = { 2: 700, 3: 999, 4: 1300, 5: 1500 };
@@ -27,6 +28,8 @@ function Brand({ compact = false }) {
 
 function Header({ user, logout }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const portalPath = user?.role === 'admin' ? '/admin' : user?.role === 'jury' ? '/jury' : '/dashboard';
+  const portalLabel = user?.role === 'admin' ? 'Organizer' : user?.role === 'jury' ? 'Jury workspace' : 'My dashboard';
   return (
     <header className={`site-header${menuOpen ? " menu-open" : ""}`}>
       <div className="header-inner">
@@ -44,7 +47,7 @@ function Header({ user, logout }) {
           <a href="/#contact" onClick={() => setMenuOpen(false)}>Contact</a>
           <div className="mobile-nav-actions">
             {user ? (
-              <Link className="nav-login" to={user.role === "admin" ? "/admin" : "/dashboard"} onClick={() => setMenuOpen(false)}>
+              <Link className="nav-login" to={portalPath} onClick={() => setMenuOpen(false)}>
                 Dashboard <ArrowUpRight size={15} />
               </Link>
             ) : (
@@ -58,8 +61,8 @@ function Header({ user, logout }) {
         <div className="header-actions">
           {user ? (
             <>
-              <Link className="nav-login desktop-login" to={user.role === "admin" ? "/admin" : "/dashboard"}>
-                {user.role === "admin" ? "Organizer" : "My dashboard"} <ArrowUpRight size={15} />
+              <Link className="nav-login desktop-login" to={portalPath}>
+                {portalLabel} <ArrowUpRight size={15} />
               </Link>
               <button className="icon-button header-logout" title="Log out" onClick={logout}>
                 <LogOut size={16} />
@@ -188,7 +191,7 @@ function Register({ user, refreshUser }) {
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [notice, setNotice] = useState(''); const [busy, setBusy] = useState(false); const navigate = useNavigate();
-  const submit = async (e) => { e.preventDefault(); setBusy(true); setNotice(''); try { const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); saveSession(result.token, result.user); onLogin(result.user); navigate(result.user.role === 'admin' ? '/admin' : '/dashboard'); } catch (error) { setNotice(error.message); } finally { setBusy(false); } };
+  const submit = async (e) => { e.preventDefault(); setBusy(true); setNotice(''); try { const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); saveSession(result.token, result.user); onLogin(result.user); navigate(result.user.role === 'admin' ? '/admin' : result.user.role === 'jury' ? '/jury' : '/dashboard'); } catch (error) { setNotice(error.message); } finally { setBusy(false); } };
   return <main className="form-page login-page"><div className="login-aside"><Brand /><div><span className="section-index">ANITS · VISAKHAPATNAM</span><h1>Your next<br />big thing<br /><span>is waiting.</span></h1><p>Pick up where your team left off.</p></div><span className="aside-coordinate">17.7966° N · 83.3576° E</span></div><div className="login-main"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to Hacknova</Link><div className="login-form-wrap"><div className="section-index">PARTICIPANT PORTAL</div><h2>Welcome back.</h2><p>Log in to see your registration and ticket.</p>{notice && <div className="notice notice-error">{notice}</div>}<form onSubmit={submit}><label className="field">Email address<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@college.edu" /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="Your password" /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Log in'} <ArrowRight size={16} /></button></form><div className="login-register">New to Hacknova? <Link to="/register">Register a team <ArrowUpRight size={14} /></Link></div></div><span className="login-copyright">HACKNOVA 2K27 · ANITS</span></div></main>;
 }
 
@@ -237,7 +240,32 @@ function Footer() {
 function AdminLogin({ onLogin }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const navigate = useNavigate();
   const submit = async (e) => { e.preventDefault(); setBusy(true); setError(''); try { const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); if (result.user.role !== 'admin') throw new Error('This account does not have organizer access.'); saveSession(result.token, result.user); onLogin(result.user); navigate('/admin'); } catch (e) { setError(e.message); } finally { setBusy(false); } };
-  return <main className="form-page admin-login-page"><div className="login-form-wrap"><Brand /><div className="section-index">ORGANIZER ACCESS</div><h2>Backstage pass.</h2><p>Authorized Hacknova organisers only.</p>{error && <div className="notice notice-error">{error}</div>}<form onSubmit={submit}><label className="field">Admin email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Open dashboard'} <ArrowRight size={16} /></button></form><Link className="back-link" to="/">← Back to event</Link></div></main>;
+  return <main className="form-page admin-login-page"><div className="login-form-wrap"><Brand /><div className="section-index">ORGANIZER ACCESS</div><h2>Backstage pass.</h2><p>Authorized Hacknova organisers only.</p>{error && <div className="notice notice-error">{error}</div>}<form onSubmit={submit}><label className="field">Admin email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="field">Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Open dashboard'} <ArrowRight size={16} /></button></form><Link className="back-link" to="/jury/login">Jury portal access</Link><Link className="back-link" to="/">← Back to event</Link></div></main>;
+}
+
+function JuryLogin({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      if (result.user.role !== 'jury') throw new Error('This account does not have jury access.');
+      saveSession(result.token, result.user);
+      onLogin(result.user);
+      navigate('/jury');
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <main className="form-page admin-login-page"><div className="login-form-wrap"><Brand /><div className="section-index">JURY ACCESS</div><h2>Judge the build.</h2><p>Sign in to score teams in both Hacknova rounds.</p>{error && <div className="notice notice-error">{error}</div>}<form onSubmit={submit}><label className="field">Jury email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" /></label><label className="field">Password<input type="password" required value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label><button className="button button-lime login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Open jury portal'} <ArrowRight size={16} /></button></form><Link className="back-link" to="/">← Back to event</Link></div></main>;
 }
 
 export default function App() {
@@ -253,5 +281,5 @@ export default function App() {
   }, [location.pathname, location.hash, introComplete]);
   const isIntroPlaying = location.pathname === '/' && !introComplete;
   if (isIntroPlaying) return <LoadingIntro onComplete={finishIntro} />;
-  return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Suspense fallback={<main className="loading-state"><span className="spinner" /> Loading portal…</main>}><Routes><Route path="/" element={<HacknovaHome showCredit showNotice />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></Suspense>{location.pathname !== '/' && <footer className="site-credit-band"><span>Website Designed by</span><a href="https://phanikumar.vercel.app/" target="_blank" rel="noopener noreferrer">K.V.K. Phani Kumar</a></footer>}</div>;
+  return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Suspense fallback={<main className="loading-state"><span className="spinner" /> Loading portal…</main>}><Routes><Route path="/" element={<HacknovaHome showCredit showNotice />} /><Route path="/register" element={<Register user={user} refreshUser={refreshUser} />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user?.role === 'participant' ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : user?.role === 'admin' ? <AdminWorkspace user={user} /> : user?.role === 'jury' ? <JuryWorkspace user={user} /> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/jury/login" element={<JuryLogin onLogin={setUser} />} /><Route path="/jury" element={user?.role === 'jury' ? <JuryWorkspace user={user} /> : <JuryLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></Suspense>{location.pathname !== '/' && <footer className="site-credit-band"><span>Website Designed by</span><a href="https://www.linkedin.com/in/phanikumarkodukulla" target="_blank" rel="noopener noreferrer">K.V.K. Phani Kumar</a></footer>}</div>;
 }

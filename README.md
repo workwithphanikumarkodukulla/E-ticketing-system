@@ -38,6 +38,8 @@ CLIENT_URL=http://localhost:5173
 UPI_ID=your-upi-id@bank
 ADMIN_EMAIL=organizer@anits.edu.in
 ADMIN_PASSWORD=replace-with-a-strong-password
+JURY_EMAIL=jury@anits.edu.in
+JURY_PASSWORD=replace-with-a-different-strong-password
 ```
 
 Apply the SQL migration to the linked Neon branch before starting the API:
@@ -67,7 +69,7 @@ The site is at `http://localhost:5173`; the API is at `http://localhost:4000/api
 
 In Command Prompt, use `npm` instead of `npm.cmd`. In PowerShell, `npm.cmd` avoids the script execution policy error that can block `npm.ps1`.
 
-On the first API startup, an organizer account is created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` if it does not exist. Organizer sign-in is at `/admin/login`. Change the example credentials before exposing the service publicly.
+On API startup, organizer and jury accounts are provisioned from `ADMIN_EMAIL`/`ADMIN_PASSWORD` and `JURY_EMAIL`/`JURY_PASSWORD`. Use different email addresses and unique passwords of at least 16 characters, and set them in the hosting provider's secret environment settings. The jury account password is updated from the environment on each API startup. Organizer sign-in is at `/admin/login`; jury sign-in is at `/jury/login`.
 
 ## UPI Payments
 
@@ -81,7 +83,7 @@ To send registration and ticket messages, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_US
 
 The event API seeds Hacknova 2K27, the CSE Department at ANITS, a January 5, 2027 start, and a 100-team limit. Registration opens on December 20, 2026. Registration fees are fixed per team size: 2 members ₹700, 3 members ₹999, 4 members ₹1,300, and 5 members ₹1,500. Organizer event settings are available from the dashboard; registration closes when the organizer turns it off or the configured team limit is reached.
 
-Run `npm run migrate` from the `server` directory before deploying the updated API. Migration `002_hacknova_2027.sql` updates the event configuration and registration schema; migration `003_project_submissions.sql` adds the separate team project-link submissions.
+Run `npm run migrate` from the `server` directory before deploying the updated API. Migration `002_hacknova_2027.sql` updates the event configuration and registration schema; migration `003_project_submissions.sql` adds separate team project-link submissions; migration `004_jury_scoring.sql` enables the jury role and per-participant round scores.
 
 ## Main Routes
 
@@ -90,7 +92,9 @@ Run `npm run migrate` from the `server` directory before deploying the updated A
 - `/login` — participant sign-in
 - `/dashboard` — registration status, ticket with team member names, My Squad roster, and separate project-link submissions
 - `/admin/login` — organizer sign-in
-- `/admin` — team/student totals, full team roster and CSV export, present/absent attendance export, project submission review, payment review, and event settings
+- `/admin` — team/student totals, full team roster and CSV export, attendance export, project submission review, payment review, jury-score leaderboard, and event settings
+- `/jury/login` — jury sign-in
+- `/jury` — searchable paid/confirmed teams with Round 1 and Round 2 participant scoring
 - `/scanner` — camera QR scanner and manual token verification for organizers
 
 ## API Overview
@@ -102,14 +106,15 @@ Run `npm run migrate` from the `server` directory before deploying the updated A
 - `POST /api/admin/payments/:paymentId/approve`, `POST /api/admin/payments/:paymentId/reject`
 - `POST /api/tickets/verify`, `POST /api/tickets/check-in`
 - `GET /api/admin/analytics`, `/api/admin/registrations`, `/api/admin/payments`, `/api/admin/tickets`, `/api/admin/check-ins`, `/api/admin/attendance`, `/api/admin/submissions`
+- `GET /api/jury/teams`, `PUT /api/jury/rounds/:round/registrations/:id`, `GET /api/admin/leaderboard`
 - `PUT /api/admin/event`, `POST /api/admin/announcements`, `GET /api/admin/announcements`
 
-All organizer endpoints require a JWT for a user with the `admin` role. Ticket QR content is a cryptographically random bearer token; Neon Postgres stores only its SHA-256 hash for lookup. A unique check-in record prevents reuse. Registration, payment, ticket, and check-in records are related with UUID foreign keys and unique indexes.
+Organizer endpoints require an `admin` JWT; jury scoring endpoints require a `jury` JWT. Participants cannot read scores. Each jury score is 0–100 per participant per round and is stored against the registration with the jury account that entered it. Round averages are arithmetic means across the full team roster; the overall leaderboard averages both rounds equally and ranks only teams with all participant marks in both rounds. Awards are assigned to the top three, followed by two consolation places. Ties are ordered by overall average, Round 2 average, Round 1 average, then team name. Organizers can view marks and rankings but cannot edit scores.
 
 ## Production Deployment
 
 - Deploy the client and API separately or behind one reverse proxy. Set `CLIENT_URL` to the exact deployed client origin and `VITE_API_URL` to the deployed API base ending in `/api`.
-- For a manually created Render Static Site, add a rewrite rule with source `/*`, destination `/index.html`, and action `Rewrite` so refreshing client routes such as `/register` serves the SPA. The Docker-based client already has an Nginx fallback in `client/nginx.conf`.
+- The root `render.yaml` configures the client as a Render Static Site and rewrites client routes to `/index.html`, so refreshing routes such as `/admin` serves the SPA. For an existing manually created Render Static Site, add the same rewrite in its Redirects/Rewrites settings (`/*` → `/index.html`, action `Rewrite`) or sync the Blueprint configuration. The Docker-based client already has an Nginx fallback in `client/nginx.conf`.
 - Use the Neon pooled `DATABASE_URL` for the API and direct `DATABASE_URL_UNPOOLED` for migrations.
 - Set long, unique secrets for `JWT_SECRET` and SMTP. Keep server secrets out of source control. Configure `UPI_ID` to the receiving account monitored by organizers.
 - Serve both over HTTPS, restrict CORS, rotate initial organizer credentials, and configure backups/monitoring.
@@ -117,7 +122,7 @@ All organizer endpoints require a JWT for a user with the `admin` role. Ticket Q
 
 ## Production checks
 
-The API validates required configuration at startup and fails fast if `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL`, or a valid `UPI_ID` is missing. In `NODE_ENV=production`, configure `ADMIN_EMAIL` and `ADMIN_PASSWORD`, use HTTPS origins in `CLIENT_URL`, and provide a long random `JWT_SECRET`.
+The API validates required configuration at startup and fails fast if `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL`, or a valid `UPI_ID` is missing. In `NODE_ENV=production`, configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JURY_EMAIL`, and `JURY_PASSWORD`, use HTTPS origins in `CLIENT_URL`, and provide a long random `JWT_SECRET`.
 
 ```powershell
 npm.cmd run build
@@ -132,7 +137,7 @@ docker build -t vibecoding-api ./server
 docker build --build-arg VITE_API_URL=https://api.example.com/api -t vibecoding-client ./client
 ```
 
-Run the API container with `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (for migrations), `JWT_SECRET`, `CLIENT_URL`, `UPI_ID`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and email variables supplied by your deployment platform or secret manager. Apply migrations during deployment with `npm run migrate`. Use `/api/health` for liveness and `/api/ready` for Neon Postgres readiness.
+Run the API container with `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (for migrations), `JWT_SECRET`, `CLIENT_URL`, `UPI_ID`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JURY_EMAIL`, `JURY_PASSWORD`, and email variables supplied by your deployment platform or secret manager. Apply migrations during deployment with `npm run migrate`. Use `/api/health` for liveness and `/api/ready` for Neon Postgres readiness.
 
 ## Notes
 
