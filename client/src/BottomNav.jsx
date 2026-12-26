@@ -67,14 +67,16 @@ export default function BottomNav({ user }) {
           <span>{label}</span>
         </Link>
       ))}
-      <Link
-        className={`bottom-dock-register${location.pathname === "/register" ? " is-active" : ""}`}
-        to="/register"
-        aria-current={location.pathname === "/register" ? "page" : undefined}
-      >
-        <TicketCheck aria-hidden="true" />
-        <span>Register</span>
-      </Link>
+      {user?.role === "admin" && (
+        <Link
+          className={`bottom-dock-register${location.pathname === "/register" ? " is-active" : ""}`}
+          to="/register"
+          aria-current={location.pathname === "/register" ? "page" : undefined}
+        >
+          <TicketCheck aria-hidden="true" />
+          <span>Register team</span>
+        </Link>
+      )}
     </nav>
   );
 }

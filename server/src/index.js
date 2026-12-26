@@ -253,8 +253,7 @@ app.post('/api/auth/login', validation(loginSchema), asyncRoute(async (req, res)
 }));
 app.get('/api/auth/me', auth(), (req, res) => res.json({ user: req.user }));
 
-app.post('/api/registrations', auth(), validation(registrationSchema), asyncRoute(async (req, res) => {
-  if (req.body.leader.email !== req.user.email) return res.status(400).json({ message: 'Team leader email must match the signed-in account.' });
+app.post('/api/registrations', auth('admin'), validation(registrationSchema), asyncRoute(async (req, res) => {
   const client = await pool.connect();
   let registration;
   try {
@@ -268,7 +267,7 @@ app.post('/api/registrations', auth(), validation(registrationSchema), asyncRout
     if (!eventResult.rowCount) {
       const event = await client.query('SELECT registration_open FROM event_config WHERE key = $1', ['vibecoding-2026']);
       await client.query('ROLLBACK');
-      return res.status(403).json({ message: event.rows[0]?.registration_open === false ? 'Registration is currently closed.' : 'All team spots have been filled or registration has closed.' });
+      return res.status(403).json({ message: event.rows[0]?.registration_open === false ? 'Organizer team registration is disabled. Enable it in event settings.' : 'The maximum number of teams has been reached.' });
     }
     const sequence = await nextSequence(client, 'registration');
     const registrationId = `HN27-${String(sequence).padStart(5, '0')}`;

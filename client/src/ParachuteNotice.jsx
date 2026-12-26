@@ -24,7 +24,7 @@ function Holly({ x, y, rotate = 0 }) {
 }
 
 export default function ParachuteNotice({
-  message = 'Registration closes on December 31.',
+  message = 'Registrations are closed.',
   rise = 3.5,
   hold = 6,
   exit = 3,
@@ -106,7 +106,7 @@ export default function ParachuteNotice({
           <div className="pn-board">
             <span className="pn-hat" aria-hidden="true" />
             <p className="pn-text">
-              <small>🎄 LAST CALL</small>
+              <small>🎄 EVENT UPDATE</small>
               <span>{message}</span>
             </p>
             <button type="button" className="pn-close" aria-label="Close notice" onClick={() => setVisible(false)}>

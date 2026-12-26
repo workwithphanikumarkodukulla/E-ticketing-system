@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, CalendarDays, Check, Clock3, Download, ExternalLink, LockKeyhole, MessageCircle, Megaphone, QrCode, Ticket, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import UpiPayment from './UpiPayment.jsx';
 import './participant-dashboard.css';
@@ -110,7 +109,7 @@ export default function ParticipantDashboard({ user }) {
       <ExternalLink size={16} aria-hidden="true" />
     </a>
     {loading ? <div className="loading-state"><span className="spinner" /> Loading your dashboard…</div>
-      : !registrations.length ? <div className="empty-state"><div className="empty-icon"><Ticket /></div><span className="section-index">NO TEAM YET</span><h2>Your seat is still open.</h2><p>Register your team to get started. It takes about five minutes.</p><Link className="button button-lime" to="/register">Register a team <ArrowRight size={16} /></Link></div>
+      : !registrations.length ? <div className="empty-state"><div className="empty-icon"><Ticket /></div><span className="section-index">NO TEAM YET</span><h2>Registrations are closed.</h2><p>Please contact the Hacknova organisers if you need help with a team registration.</p></div>
         : <>
           <nav className="participant-dashboard-nav" aria-label="Participant dashboard pages">
             {dashboardPages.map(([id, label]) => <button key={id} type="button" className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>{label}</button>)}

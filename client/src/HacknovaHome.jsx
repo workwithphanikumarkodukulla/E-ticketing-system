@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
-  ArrowUpRight,
   BadgeCheck,
   BedDouble,
   Cable,
@@ -96,21 +95,6 @@ function EventCountdown() {
   );
 }
 
-function RegistrationAction({ className = "", registrationOpen = true }) {
-  if (!registrationOpen) {
-    return (
-      <span className={`hacknova-register-closed ${className}`}>
-        Registrations are currently closed
-      </span>
-    );
-  }
-  return (
-    <Link className={`button button-lime ${className}`} to="/register">
-      Register your team <ArrowUpRight size={17} />
-    </Link>
-  );
-}
-
 export default function HacknovaHome({ showCredit = false, showNotice = false }) {
   const [event, setEvent] = useState(null);
   const [eventError, setEventError] = useState("");
@@ -166,9 +150,6 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
                 <p><strong>Entry pass required</strong><span>Your pass is issued after your registration payment is verified. Download it from your dashboard and bring it for event entry.</span></p>
               </div>
               <div className="hacknova-actions">
-                <RegistrationAction
-                  registrationOpen={event?.registrationOpen === true}
-                />
                 <a className="hacknova-explore" href="#event-details">
                   Explore the event <ArrowDown size={16} />
                 </a>
@@ -522,7 +503,7 @@ export default function HacknovaHome({ showCredit = false, showNotice = false })
           <Link className="hacknova-jury-link" to="/jury/login">JURY ACCESS</Link>
         </footer>
       </main>
-      {showNotice && <ParachuteNotice message="Registration closes on December 31." rise={3.5} hold={6} exit={3} />}
+      {showNotice && <ParachuteNotice message="Registrations are closed." rise={3.5} hold={6} exit={3} />}
     </>
   );
 }
