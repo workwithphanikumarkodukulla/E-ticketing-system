@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import animation from './ani.webm';
 
 /* Falling snow, drawn on one fixed canvas that never blocks clicks. */
 function SnowCanvas() {
@@ -103,17 +102,6 @@ export default function ChristmasDecor() {
       <SnowCanvas />
       <Lights />
       <div className="xmas-ground" aria-hidden="true" />
-      <video
-        className="xmas-animation"
-        src={animation}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-        tabIndex={-1}
-      />
     </>
   );
 }

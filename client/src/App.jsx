@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Check, ChevronDown, CircleHelp, Code2, Download, ExternalLink, Github, Instagram, LockKeyhole, LogOut, Mail, Menu, QrCode, ScanLine, ShieldCheck, Sparkles, Ticket, Trophy, Users, X } from 'lucide-react';
@@ -7,7 +7,6 @@ import QrScanner from './QrScanner.jsx';
 import AnnouncementsFeed from './AnnouncementsFeed.jsx';
 import UpiPayment from './UpiPayment.jsx';
 import HacknovaHome from './HacknovaHome.jsx';
-import LoadingIntro from './LoadingIntro.jsx';
 import ChristmasDecor from './ChristmasDecor.jsx';
 
 const AdminWorkspace = lazy(() => import('./AdminWorkspace.jsx'));
@@ -268,16 +267,12 @@ function JuryLogin({ onLogin }) {
 
 export default function App() {
   const [user, setUser] = useState(getSession);
-  const [introComplete, setIntroComplete] = useState(false);
   const location = useLocation();
   const logout = () => { clearSession(); setUser(null); window.location.assign('/'); };
   const refreshUser = async () => { try { const response = await api('/auth/me'); setUser(response.user); } catch {} };
-  const finishIntro = useCallback(() => setIntroComplete(true), []);
   useEffect(() => {
-    if (location.pathname !== '/' || !location.hash || !introComplete) return;
+    if (location.pathname !== '/' || !location.hash) return;
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-  }, [location.pathname, location.hash, introComplete]);
-  const isIntroPlaying = location.pathname === '/' && !introComplete;
-  if (isIntroPlaying) return <LoadingIntro onComplete={finishIntro} />;
+  }, [location.pathname, location.hash]);
   return <div className="app-layout xmas-app"><ChristmasDecor /><Header user={user} logout={logout} /><Suspense fallback={<main className="loading-state"><span className="spinner" /> Loading portal…</main>}><Routes><Route path="/" element={<HacknovaHome showCredit showNotice />} /><Route path="/register" element={user?.role === 'admin' ? <Register user={user} refreshUser={refreshUser} adminMode /> : <AdminLogin onLogin={setUser} redirectTo="/register" />} /><Route path="/login" element={<Login onLogin={setUser} />} /><Route path="/dashboard" element={user?.role === 'participant' ? <><AnnouncementsFeed /><ParticipantDashboard user={user} /></> : user?.role === 'admin' ? <AdminWorkspace user={user} /> : user?.role === 'jury' ? <JuryWorkspace user={user} /> : <Login onLogin={setUser} />} /><Route path="/admin/login" element={<AdminLogin onLogin={setUser} />} /><Route path="/admin" element={user?.role === 'admin' ? <AdminWorkspace user={user} /> : <AdminLogin onLogin={setUser} />} /><Route path="/jury/login" element={<JuryLogin onLogin={setUser} />} /><Route path="/jury" element={user?.role === 'jury' ? <JuryWorkspace user={user} /> : <JuryLogin onLogin={setUser} />} /><Route path="/scanner" element={user?.role === 'admin' ? <QrScanner /> : <AdminLogin onLogin={setUser} />} /><Route path="*" element={<HacknovaHome />} /></Routes></Suspense>{location.pathname !== '/' && <footer className="site-credit-band"><span>Website Designed by</span><a href="https://www.linkedin.com/in/phanikumarkodukulla" target="_blank" rel="noopener noreferrer">K.V.K. Phani Kumar</a></footer>}</div>;
 }
