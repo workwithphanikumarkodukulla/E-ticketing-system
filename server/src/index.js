@@ -52,6 +52,7 @@ app.get('/', (req, res) => res.redirect(302, clientOrigins[0]));
 const emailSchema = z.string().email().max(254).transform((value) => value.toLowerCase());
 const authSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20).optional(), password: z.string().min(8).max(128) });
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) });
+const adminLeaderPasswordSchema = z.object({ password: z.string().min(8).max(128) });
 const memberSchema = z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20), department: z.string().trim().min(2).max(100), year: z.string().trim().min(1).max(30) });
 const registrationSchema = z.object({ teamName: z.string().trim().min(2).max(80), college: z.string().trim().min(2).max(150), leader: z.object({ name: z.string().trim().min(2).max(100), email: emailSchema, phone: z.string().trim().min(10).max(20) }), members: z.array(memberSchema).min(1, 'Teams must have at least 2 members.').max(4).default([]), conductAccepted: z.literal(true, { errorMap: () => ({ message: 'Accept the code of conduct to continue.' }) }) });
 const eventSchema = z.object({ name: z.string().trim().min(2).max(120), venue: z.string().trim().min(2).max(200), eventDate: z.coerce.date(), fee: z.number().int().min(1).max(100000), maxTeams: z.number().int().min(1).max(10000), registrationOpen: z.boolean(), schedule: z.array(z.object({ time: z.string().max(40), title: z.string().max(120), detail: z.string().max(300) })).max(30).optional() });
@@ -632,6 +633,62 @@ app.get('/api/admin/registrations', auth('admin'), asyncRoute(async (req, res) =
     values,
   );
   res.json({ registrations: rows.map((row) => mapRegistration(row, row.ticket, row.payment ? mapPayment(row.payment) : null, row.project_submission)) });
+}));
+app.put('/api/admin/registrations/:id/leader-password', auth('admin'), validation(adminLeaderPasswordSchema), asyncRoute(async (req, res) => {
+  const parsedId = z.string().uuid().safeParse(req.params.id);
+  if (!parsedId.success) return res.status(400).json({ message: 'Invalid registration ID.' });
+
+  const passwordHash = await bcrypt.hash(req.body.password, 12);
+  const client = await pool.connect();
+  let accountCreated = false;
+  try {
+    await client.query('BEGIN');
+    const registrationResult = await client.query(
+      'SELECT id, leader FROM registrations WHERE id = $1 AND status <> $2 FOR UPDATE',
+      [parsedId.data, 'cancelled'],
+    );
+    const registration = registrationResult.rows[0];
+    if (!registration) throw Object.assign(new Error('Registration not found.'), { status: 404 });
+
+    const leader = registration.leader;
+    let userResult = await client.query(
+      'SELECT id, role FROM users WHERE lower(email) = lower($1) FOR UPDATE',
+      [leader.email],
+    );
+    let user = userResult.rows[0];
+    if (user && user.role !== 'participant') {
+      throw Object.assign(new Error('The team lead email belongs to a non-participant account. Use a different team lead email.'), { status: 409 });
+    }
+
+    if (!user) {
+      userResult = await client.query(
+        `INSERT INTO users (name, email, phone, password_hash, role)
+         VALUES ($1, lower($2), $3, $4, 'participant')
+         RETURNING id, role`,
+        [leader.name, leader.email, leader.phone || null, passwordHash],
+      );
+      user = userResult.rows[0];
+      accountCreated = true;
+    } else {
+      await client.query(
+        'UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2',
+        [passwordHash, user.id],
+      );
+    }
+
+    await client.query(
+      'UPDATE registrations SET user_id = $1, updated_at = now() WHERE id = $2',
+      [user.id, registration.id],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  res.json({ updated: true, accountCreated });
 }));
 app.delete('/api/admin/registrations/:id', auth('admin'), asyncRoute(async (req, res) => {
   const parsedId = z.string().uuid().safeParse(req.params.id);
